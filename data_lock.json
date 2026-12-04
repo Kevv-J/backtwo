@@ -1,7 +1,7 @@
 {
-  "generated_at_utc": "2026-12-02T06:18:12Z",
-  "build_sha": "50382de",
-  "build_date": "2026-12-02",
+  "generated_at_utc": "2026-12-04T19:58:45Z",
+  "build_sha": "34cfb46",
+  "build_date": "2026-12-04",
   "scrape": {
     "team_total": 2964,
     "by_reg": {
@@ -14,11 +14,11 @@
   },
   "dex": {
     "forme_count": 351,
-    "move_count": 515,
+    "move_count": 525,
     "type_count": 18,
     "item_icon_count": 154,
-    "learnset_species": 258,
-    "legal_species": 352
+    "learnset_species": 281,
+    "legal_species": 384
   },
   "sources": {
     "vgcpastes_sheet_id": "1axlwmzPA49rYkqXh7zHvAtSP-TKbM0ijGYBPRflLSWw",
