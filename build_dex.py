@@ -87,11 +87,39 @@ SLUG_OVERRIDES = {
     "Squawkabilly-Yellow": "squawkabilly-yellow-plumage",
     "Meowstic-F": "meowstic-female",
     "Meowstic-F-Mega": "meowstic-female", # pastes writing Meowstic-F + stone; mega stats via MEGA_OVERRIDES below
+    # Reg M-D (2026-12-02) multi-form newcomers. Bare "Tatsugiri" is Curly.
+    "Tatsugiri": "tatsugiri-curly",
+    "Tatsugiri-Curly": "tatsugiri-curly",
+    "Tatsugiri-Droopy": "tatsugiri-droopy",
+    "Tatsugiri-Stretchy": "tatsugiri-stretchy",
+    "Greninja-Bond": "greninja-battle-bond",
     # cosmetic-only formes: same stats as the base species
     "Vivillon-Fancy": "vivillon",
     "Vivillon-Pokeball": "vivillon",
     "Sinistcha-Masterpiece": "sinistcha",
     "Poltchageist-Artisan": "poltchageist",
+}
+
+# Forms that are IDENTICAL for the calc (same stats + typing; cosmetic or
+# post-hit-only differences) fold into one canonical label, so the pickers and
+# the meta browser show one entry instead of N. Mirrored by FORME_MERGE in
+# viewer_template.html (folds pasted text). Squawkabilly's plumages differ only
+# in the hidden ability, so the merged forme carries the union (ABILITY_UNION).
+# Kept separate on purpose: Meowstic M/F, Toxtricity forms, Greninja-Bond —
+# different abilities AND movesets (legality tags would break if merged).
+FORME_MERGE = {
+    "Tatsugiri-Curly": "Tatsugiri", "Tatsugiri-Droopy": "Tatsugiri", "Tatsugiri-Stretchy": "Tatsugiri",
+    "Squawkabilly-Green": "Squawkabilly", "Squawkabilly-Blue": "Squawkabilly",
+    "Squawkabilly-White": "Squawkabilly", "Squawkabilly-Yellow": "Squawkabilly",
+    "Sinistcha-Masterpiece": "Sinistcha", "Poltchageist-Artisan": "Poltchageist",
+    "Maushold-Four": "Maushold", "Maushold-Three": "Maushold",
+    "Vivillon-Fancy": "Vivillon", "Vivillon-Pokeball": "Vivillon",
+}
+# Mega labels that name the same mon two ways ("Meowstic-F" + stone → the
+# canonical "Meowstic-Mega-F").
+MEGA_LABEL_MERGE = {"Meowstic-F-Mega": "Meowstic-Mega-F"}
+ABILITY_UNION = {
+    "Squawkabilly": [("Intimidate", False), ("Hustle", False), ("Guts", True), ("Sheer Force", True)],
 }
 
 # items ending in -ite that are NOT mega stones
@@ -167,6 +195,31 @@ MEGA_OVERRIDES: dict[str, dict] = {
         "ability": "Aura Guard",          # NEW: halves contact damage taken (×0.5) — see calc
         "stats": {"hp": 70, "atk": 100, "def": 70, "spa": 164, "spd": 70, "spe": 151},
     },
+    # ── Reg M-D megas (2026-12-02). Stats/abilities from Showdown's pokedex.ts
+    # (Champions v1.3.0 data) + the official M-D announcement. Latias/Latios-Mega
+    # are canon (ORAS) — overridden anyway so a PokéAPI miss can't leave base stats.
+    "Latias-Mega": {
+        "ability": "Levitate",
+        "stats": {"hp": 80, "atk": 100, "def": 120, "spa": 140, "spd": 150, "spe": 110},
+        "weight_kg": 52,
+    },
+    "Latios-Mega": {
+        "ability": "Levitate",
+        "stats": {"hp": 80, "atk": 130, "def": 100, "spa": 160, "spd": 120, "spe": 110},
+        "weight_kg": 70,
+    },
+    "Heatran-Mega": {
+        "ability": "Water Compaction",    # NEW: +2 Def after a Water hit (no single-hit calc effect)
+        "stats": {"hp": 91, "atk": 120, "def": 106, "spa": 175, "spd": 141, "spe": 67},
+        "weight_kg": 570,
+    },
+    # Mega Tatsugiri: all three forms share stats + ability. Special Order (NEW)
+    # = +1 SpA on switch-in (auto-applied in the viewer, like a stat stage).
+    **{lbl: {
+        "ability": "Special Order",
+        "stats": {"hp": 68, "atk": 65, "def": 90, "spa": 135, "spd": 125, "spe": 92},
+        "weight_kg": 24,
+    } for lbl in ("Tatsugiri-Mega",)},   # one mega for all 3 forms (FORME_MERGE)
 }
 
 
@@ -407,7 +460,7 @@ def move_slug(name: str) -> str:
 ITEM_SPRITE_DIR = SPRITE_DIR / "items"
 ITEM_SPRITE_BASE = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items"
 
-# Champions Reg M-C legal items (official / RotomPicks). KEEP IN SYNC with
+# Champions Reg M-D legal items (official / RotomPicks / Showdown champions items.ts). KEEP IN SYNC with
 # CHAMPIONS_ITEMS in viewer_template.html.
 CHAMPIONS_ITEM_NAMES = [
     # Held items
@@ -438,6 +491,10 @@ CHAMPIONS_ITEM_NAMES = [
     "Staraptite", "Starminite", "Steelixite", "Swampertite", "Tyranitarite", "Venusaurite", "Victreebelite",
     # Reg M-C stones (2026-09-09): Salamencite + new invented stones + Z-mega stones
     "Absolite Z", "Baxcalibrite", "Garchompite Z", "Golisopite", "Lucarionite Z", "Salamencite",
+    # Reg M-D (2026-12-02): new stones + the mainline staples that unlocked
+    "Heatranite", "Latiasite", "Latiosite", "Tatsugirinite",
+    "Choice Band", "Choice Specs", "Assault Vest", "Weakness Policy", "Adrenaline Orb",
+    "Flame Orb", "Toxic Orb", "Mirror Herb",
 ]
 
 
@@ -485,9 +542,10 @@ def _to_id(name: str) -> str:
 
 
 # ---------------------------------------------------------------------------
-# Champions Reg M-C legality data — Showdown's `champions` mod (always the
+# Champions Reg M-D legality data — Showdown's `champions` mod (always the
 # CURRENT regulation; Smogon advances it in place — `championsregma` froze M-A,
-# `championsregmb` froze M-B). We pull:
+# `championsregmb` froze M-B; M-C was NOT frozen — Smogon went straight to
+# M-D on 2026-12-02). We pull:
 #   learnsets.ts -> per-species legal move ids (for the picker's legal/illegal tag)
 #   moves.ts     -> the handful of Champions BP/accuracy overrides
 # Files are TypeScript object literals with regular tab indentation, so a small
@@ -499,7 +557,7 @@ def _to_id(name: str) -> str:
 # would silently reuse the prior reg's learnsets/roster/overrides (there is no
 # --skip-fetch flag for these files).
 # ---------------------------------------------------------------------------
-CHAMPIONS_REG = "M-C"
+CHAMPIONS_REG = "M-D"
 CHAMPIONS_MOD_BASE = "https://raw.githubusercontent.com/smogon/pokemon-showdown/master/data/mods/champions"
 
 
@@ -620,7 +678,7 @@ def _showdown_shortdescs(url: str, cache_key: str, battle_var: str) -> dict[str,
              "code=code.replace(/^import[^\\n]*\\n/gm,'').replace(/export const (\\w+)[^=]*=/,'exports.$1 =');eval(code);"
              f"const src=exports.{battle_var}||{{}};const out={{}};"
              "for(const [k,v] of Object.entries(src)){if(!v)continue;"
-             "if(v.shortDesc)out[k]=v.shortDesc;else if(v.desc)out[k]=v.desc;}"
+             "const c=v.champions||{};const d=c.shortDesc||v.shortDesc||c.desc||v.desc;if(d)out[k]=d;}"
              "process.stdout.write(JSON.stringify(out));"],
             input=r.text, capture_output=True, text=True, timeout=30,
         )
@@ -1599,12 +1657,14 @@ def main() -> None:
         for m in t["mons"]:
             if not m["name"]:
                 continue
-            label, slugs = forme(m["name"], m["item"])
+            name = FORME_MERGE.get(m["name"], m["name"])   # fold calc-identical forms
+            label, slugs = forme(name, m["item"])
+            label = MEGA_LABEL_MERGE.get(label, label)
             m["forme"] = label  # annotate for the viewer (mega-aware name)
             formes.setdefault(label, slugs)
             # also fetch the non-mega base species, so the viewer can show a
             # base<->mega stat comparison
-            formes.setdefault(m["name"], [species_slug(m["name"])])
+            formes.setdefault(name, [species_slug(name)])
             for mv in m.get("moves", []):
                 moves.add(mv)
 
@@ -1690,9 +1750,6 @@ def main() -> None:
         "Indeedee":               "indeedee-male",
         "Indeedee-F":             "indeedee-female",
         "Squawkabilly":           "squawkabilly-green-plumage",
-        "Squawkabilly-Blue":      "squawkabilly-blue-plumage",
-        "Squawkabilly-White":     "squawkabilly-white-plumage",
-        "Squawkabilly-Yellow":    "squawkabilly-yellow-plumage",
         "Pawmot":                 "pawmot",
         "Grapploct":              "grapploct",
         "Perrserker":             "perrserker",
@@ -1716,6 +1773,37 @@ def main() -> None:
         "Absol-Mega-Z":           "absol",
         "Garchomp-Mega-Z":        "garchomp",
         "Lucario-Mega-Z":         "lucario",
+        # ── Reg M-D additions (2026-12-02) — roster diff vs M-C (+32 ids).
+        "Grumpig":                "grumpig",
+        "Flygon":                 "flygon",
+        "Zangoose":               "zangoose",
+        "Seviper":                "seviper",
+        "Kecleon":                "kecleon",
+        "Regirock":               "regirock",
+        "Regice":                 "regice",
+        "Registeel":              "registeel",
+        "Latias":                 "latias",
+        "Latios":                 "latios",
+        "Porygon-Z":              "porygon-z",
+        "Heatran":                "heatran",
+        "Regigigas":              "regigigas",
+        "Cryogonal":              "cryogonal",
+        "Cobalion":               "cobalion",
+        "Terrakion":              "terrakion",
+        "Virizion":               "virizion",
+        "Greninja-Bond":          "greninja-battle-bond",
+        "Regieleki":              "regieleki",
+        "Regidrago":              "regidrago",
+        "Grafaiai":               "grafaiai",
+        "Flamigo":                "flamigo",
+        "Dondozo":                "dondozo",
+        "Tatsugiri":              "tatsugiri-curly",
+        # M-D megas — all four have real PokéAPI slugs (verified 2026-12-05);
+        # MEGA_OVERRIDES still pins stats/ability as a safety net.
+        "Latias-Mega":            "latias-mega",
+        "Latios-Mega":            "latios-mega",
+        "Heatran-Mega":           "heatran-mega",
+        "Tatsugiri-Mega":         "tatsugiri-curly-mega",
     }
     for label, slug in EXTRA_CALC_FORMES.items():
         formes.setdefault(label, [slug])
@@ -1759,6 +1847,10 @@ def main() -> None:
     # Patch Champions-invented Megas (PokéAPI has no entries; base-species
     # fallback leaves ability/stats wrong). Do this after fetch, before sprites.
     apply_mega_overrides(dex_formes)
+    for lbl, abils in ABILITY_UNION.items():
+        if lbl in dex_formes:
+            dex_formes[lbl]["abilities"] = [{"name": n, "hidden": h, "slot": i + 1}
+                                            for i, (n, h) in enumerate(abils)]
 
     # Download front-default sprites for every forme. After downloading,
     # remap each forme's `sprite` field to the slug of the file that ended
@@ -1828,12 +1920,12 @@ def main() -> None:
     # from the served play.* data/*.js files). See _showdown_shortdescs.
     SD_TEXT = "https://raw.githubusercontent.com/smogon/pokemon-showdown/master/data/text"
     dex_item_desc = _showdown_shortdescs(f"{SD_TEXT}/items.ts",
-                                         "showdown_items_desc.json", "ItemsText")
+                                         f"showdown_{CHAMPIONS_REG}_items_desc.json", "ItemsText")
     dex_ability_desc = _showdown_shortdescs(f"{SD_TEXT}/abilities.ts",
-                                            "showdown_abilities_desc.json", "AbilitiesText")
+                                            f"showdown_{CHAMPIONS_REG}_abilities_desc.json", "AbilitiesText")
     print(f"  ✓ {len(dex_item_desc)} item + {len(dex_ability_desc)} ability descriptions", flush=True)
 
-    # Reg M-C roster (legal species ids) from champions formats-data.ts. Exposed
+    # Reg M-D roster (legal species ids) from champions formats-data.ts. Exposed
     # as DEX.legalSpecies; also a build-time coverage check vs our dex formes.
     fd_text = _fetch_champions_file("formats-data.ts")
     dex_legal_species = sorted(parse_champions_species(fd_text)) if fd_text else []

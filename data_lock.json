@@ -1,7 +1,7 @@
 {
-  "generated_at_utc": "2026-12-04T19:58:45Z",
-  "build_sha": "34cfb46",
-  "build_date": "2026-12-04",
+  "generated_at_utc": "2026-12-05T15:55:34Z",
+  "build_sha": "254cd2f",
+  "build_date": "2026-12-05",
   "scrape": {
     "team_total": 2964,
     "by_reg": {
@@ -13,10 +13,10 @@
     "resolve_rate": 1.0
   },
   "dex": {
-    "forme_count": 351,
+    "forme_count": 372,
     "move_count": 525,
     "type_count": 18,
-    "item_icon_count": 154,
+    "item_icon_count": 166,
     "learnset_species": 281,
     "legal_species": 384
   },

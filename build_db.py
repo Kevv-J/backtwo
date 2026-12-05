@@ -35,6 +35,9 @@ REGS: list[tuple[str, str | None]] = [
     ("M-A", "791705272"),
     ("M-B", "1458357160"),
     ("M-C", "2001945654"),
+    # M-D (2026-12-02): VGCPastes has no "Champions M-D" tab yet (checked
+    # 2026-12-05). When it appears, add ("M-D", "<gid>") here + put "M-D" in
+    # SOFT_REGS until it clears the per-reg floor. The viewer needs no change.
 ]
 
 # Regs still onboarding: a None gid or a fetch failure is skipped gracefully and

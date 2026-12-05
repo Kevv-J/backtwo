@@ -118,12 +118,12 @@ test('Steelworker: Steel moves ×1.5', () => {
   assertRatio(sw.hi / bare.hi, 1.5, 'Steelworker');
 });
 
-test('Transistor: Electric moves ×1.5', () => {
+test('Transistor: Electric moves ×1.3 (Gen 9 / Champions value; was wrongly ×1.5)', () => {
   const base = { forme: 'Archaludon', nature: 'Modest', ev: { spa: 32 }, moves: ['Thunderbolt'] };
   const def = mkMon({ forme: 'Kingambit', ev: { hp: 32 } });
   const bare = calc({ atk: mkMon(base), def, sA: mkSide(), sB: mkSide(), w: 'none', f: mkField(), move: 'Thunderbolt' });
   const t = calc({ atk: mkMon({ ...base, ability: 'Transistor' }), def, sA: mkSide(), sB: mkSide(), w: 'none', f: mkField(), move: 'Thunderbolt' });
-  assertRatio(t.hi / bare.hi, 1.5, 'Transistor');
+  assertRatio(t.hi / bare.hi, 1.3, 'Transistor');
 });
 
 // ── Loaded Dice ─────────────────────────────────────────────────────────────
