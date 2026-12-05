@@ -1523,14 +1523,17 @@ function applyBoost(stat,s){return s>=0?Math.floor(stat*(2+s)/2):Math.floor(stat
 
 // ---------- forme helpers ----------
 const isMega=l=>/-Mega(-[A-Z])?$/.test(l);
-const baseOf=l=>l.replace(/-Mega(-[A-Z])?$/,'');
+// "-Mega-F" is the female Mega (Meowstic-Mega-F), NOT an X/Y/Z-style variant:
+// its base is "<Name>-F", so mega-off / legal abilities / learnsets read the
+// female form (Competitive), not the male one (Prankster).
+const baseOf=l=>/-Mega-F$/.test(l)?l.replace(/-Mega-F$/,'-F'):l.replace(/-Mega(-[A-Z])?$/,'');
 // Canonical-case map, populated once ALL_FORMES exists. Lets us fold user pastes
 // that mis-case a forme (Kommo-O → Kommo-o, meowstic-f → Meowstic-F) into the
 // spelling DEX.formes actually uses, so the paste path doesn't silently break.
 let FORME_CANON = null;
 function normSpec(n){
   if(!n) return n;
-  n = n.replace(/-Mega(-[A-Z])?$/i, '');
+  n = n.replace(/-Mega-F$/i, '-F').replace(/-Mega(-[A-Z])?$/i, '');   // keep the female form (see baseOf)
   if(/^floette$/i.test(n)) n = 'Floette-Eternal';
   // Calc-identical forms fold into one label (mirror of FORME_MERGE in build_dex.py).
   const merged = FORME_MERGE[n.toLowerCase()]; if(merged) n = merged;

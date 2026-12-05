@@ -5,7 +5,7 @@
 // the official M-D announcement, cross-checked against PokéAPI.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calcDmg, setState, jsForme, DEX, effSpeed, byNewest, ALL_ITEMS } from './harness.js';
+import { calcDmg, setState, jsForme, normSpec, baseOf, DEX, effSpeed, byNewest, ALL_ITEMS } from './harness.js';
 import { mkMon, mkSide, mkField, assertRatio } from './fixtures.js';
 
 function run(atk, def, move, sA = mkSide(), sB = mkSide()) {
@@ -158,4 +158,14 @@ test('Calc-identical forms merge into one dex entry', () => {
   for (const a of ['Intimidate', 'Hustle', 'Guts', 'Sheer Force']) assert.ok(ab.includes(a), `Squawkabilly lacks ${a}`);
   // still kept apart: different abilities + movesets
   for (const keep of ['Meowstic-F', 'Toxtricity-Low-Key', 'Greninja-Bond']) assert.ok(DEX.formes[keep], keep);
+});
+
+test('Meowstic Megas stay gendered: female Mega reverts to Meowstic-F, not the male', () => {
+  assert.equal(baseOf('Meowstic-Mega-F'), 'Meowstic-F');
+  assert.equal(baseOf('Meowstic-Mega'), 'Meowstic');
+  assert.equal(baseOf('Charizard-Mega-X'), 'Charizard');          // X/Y/Z variants unaffected
+  assert.equal(normSpec('Meowstic-Mega-F'), 'Meowstic-F');
+  assert.equal(jsForme('Meowstic-Mega-F', 'Meowsticite'), 'Meowstic-Mega-F');
+  assert.equal(jsForme('Meowstic', 'Meowsticite'), 'Meowstic-Mega');
+  assert.ok(DEX.formes[baseOf('Meowstic-Mega-F')].abilities.some(a => a.name === 'Competitive'));
 });
