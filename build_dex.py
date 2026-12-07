@@ -407,6 +407,7 @@ def fetch_pokemon(slugs: list[str]) -> dict | None:
                     "spe": st["speed"],
                 },
                 "sprite_url": sprite_url,
+                "home_url": ((sprites.get("other") or {}).get("home") or {}).get("front_default"),
                 "abilities": abilities,
                 "weight_kg": weight_kg,
             }
@@ -421,6 +422,39 @@ def sprite_slug(forme_label: str) -> str:
     """Filename-safe slug derived from the forme label.
     'Charizard-Mega-Y' -> 'charizard-mega-y', 'Floette-Eternal' -> 'floette-eternal'."""
     return forme_label.lower().replace(" ", "-")
+
+
+# Formes that also get a large PokéHome 3D render (data/sprites/home/<slug>.png,
+# downscaled to HOME_RENDER_PX) → DEX.formes[f].home. Used by the What's New
+# poster's hero row, where the classic 96px pixel sprites of e.g. Mega Latias vs
+# Mega Latios are near-identical (only the eye colour differs). Keep in sync with
+# WHATS_NEW.megas in viewer_template.html.
+HOME_RENDER_FORMES = ["Latias-Mega", "Latios-Mega", "Heatran-Mega", "Tatsugiri-Mega"]
+HOME_RENDER_PX = 192
+
+
+def download_home_render(slug: str, url: str | None) -> bool:
+    """Save a PokéHome render (512px) as data/sprites/home/{slug}.png, shrunk to
+    HOME_RENDER_PX so each stays ~20-40KB. Cached like download_sprite."""
+    if not url:
+        return False
+    out_dir = SPRITE_DIR / "home"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out = out_dir / f"{slug}.png"
+    if out.exists() and out.stat().st_size > 0:
+        return True
+    try:
+        r = SESSION.get(url, timeout=30)
+        if r.status_code != 200:
+            return False
+        from io import BytesIO
+        from PIL import Image
+        im = Image.open(BytesIO(r.content)).convert("RGBA")
+        im.thumbnail((HOME_RENDER_PX, HOME_RENDER_PX), Image.LANCZOS)
+        im.save(out, optimize=True)
+        return True
+    except (requests.RequestException, OSError):
+        return False
 
 
 def download_sprite(slug: str, url: str | None) -> bool:
@@ -1871,6 +1905,14 @@ def main() -> None:
             if slug:
                 info["sprite"] = slug
             info.pop("sprite_url", None)
+
+    # Big PokéHome renders for the What's New poster's hero row.
+    for label in HOME_RENDER_FORMES:
+        info = dex_formes.get(label)
+        if info and download_home_render(sprite_slug(label), info.get("home_url")):
+            info["home"] = f"home/{sprite_slug(label)}"
+    for info in dex_formes.values():
+        info.pop("home_url", None)
 
     # Second pass: any forme that didn't get a sprite (Drampa-Mega etc.)
     # borrows its base species's slug.

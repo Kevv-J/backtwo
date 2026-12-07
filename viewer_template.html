@@ -7520,15 +7520,15 @@ function tpageview(path, title){                  // SPA pageview per view switc
 
 // ---------- WHAT'S NEW ----------
 // Release poster. Auto-shows ONCE per release (localStorage 'bt_whatsnew_seen'
-// holds the last-seen id) and closes itself after 5s — the countdown bar pauses
-// while hovered/focused. Re-openable any time from the ? help menu (no auto-close
+// holds the last-seen id) and stays open until closed (set WHATS_NEW.autoMs > 0
+// for a hover-pausable auto-close countdown). Re-openable any time from the ? help menu (no auto-close
 // then). For the next release, edit WHATS_NEW and bump its id.
 const WHATS_NEW={
   id:'reg-md-2026-12',
   kicker:'Regulation M-D',
   title:'M-D is live in the Damage Calc',
   sub:'Every newly legal Pokémon, Mega and item is now in the Damage Calc and Team Builder.',
-  megas:['Latias-Mega','Latios-Mega','Heatran-Mega','Tatsugiri-Mega'],
+  megas:['Latias-Mega','Latios-Mega','Heatran-Mega','Tatsugiri-Mega'],   // keep in sync with HOME_RENDER_FORMES (build_dex.py)
   mons:['Dondozo','Tatsugiri','Regieleki','Regidrago','Regigigas','Heatran','Latias','Latios','Cobalion','Terrakion',
         'Virizion','Greninja-Bond','Porygon-Z','Flygon','Zangoose','Regirock','Regice','Registeel','Flamigo',
         'Grafaiai','Kecleon','Seviper','Grumpig','Cryogonal'],
@@ -7539,8 +7539,12 @@ const WHATS_NEW={
     '<b>Slow Start</b>, <b>Special Order</b>, <b>Unaware</b>, <b>Crush Grip</b> modeled · Transistor fixed to ×1.3',
     'December 2 balance patch: Rock Slide 95% acc, Screech / Metal Sound / Steel Wing / Frost Breath 100%',
   ],
-  autoMs:5000,
+  autoMs:0,   // auto-close after N ms; 0 = stay open until the visitor closes it
 };
+// Hero row prefers the big PokéHome render (DEX.formes[f].home, see
+// HOME_RENDER_FORMES in build_dex.py) — the 96px pixel sprites of Mega Latias
+// and Mega Latios are near-identical.
+const _wnHero=f=>{const h=DEX.formes[f]?.home;return h?`<img src="data/sprites/${h}.png" alt="${esc(f)}" title="${esc(f)}" loading="lazy" onerror="this.remove()">`:_wnSprite(f);};
 const _wnSprite=f=>{const sl=DEX.formes[f]?.sprite;return sl?`<img src="data/sprites/${sl}.png" alt="${esc(f)}" title="${esc(f)}" loading="lazy" onerror="this.remove()">`:'';};
 let _wnTimer=null, _wnResolve=null;
 function closeWhatsNew(){
@@ -7557,7 +7561,7 @@ function openWhatsNew(auto){
     <div class="wn-title" id="wn-title">${esc(W.title)}</div>
     <div class="wn-sub">${W.sub}</div>
     <div class="wn-soon">⏳ <span><b>M-D teams: coming soon.</b> The archive updates 3× a week and will pick them up as soon as VGCPastes publishes them.</span></div>
-    <div class="wn-megas">${W.megas.map(f=>`<div class="wn-mega">${_wnSprite(f)}<span>${esc(f.replace(/^(.*)-Mega$/,'Mega $1'))}</span></div>`).join('')}</div>
+    <div class="wn-megas">${W.megas.map(f=>`<div class="wn-mega">${_wnHero(f)}<span>${esc(f.replace(/^(.*)-Mega$/,'Mega $1'))}</span></div>`).join('')}</div>
     <div class="wn-h">${W.mons.length} new Pokémon</div>
     <div class="wn-mons">${W.mons.map(_wnSprite).join('')}</div>
     <div class="wn-h">Newly legal items</div>
@@ -7576,8 +7580,9 @@ function openWhatsNew(auto){
   // The JS timer is the clock (CSS animationend isn't reliable — background tabs
   // and some browsers never fire it); the bar is just its visual. Hover/focus
   // pauses both, leaving resumes with the remaining time.
-  if(bar){bar.classList.remove('run');bar.style.display=auto?'':'none';
-    if(auto){bar.style.setProperty('--wn-ms',W.autoMs+'ms');void bar.offsetWidth;bar.classList.add('run');
+  const timed=auto&&W.autoMs>0;
+  if(bar){bar.classList.remove('run');bar.style.display=timed?'':'none';
+    if(timed){bar.style.setProperty('--wn-ms',W.autoMs+'ms');void bar.offsetWidth;bar.classList.add('run');
       const card=document.getElementById('wn-card');
       let left=W.autoMs, t0=Date.now(), paused=false;
       const arm=()=>{clearTimeout(_wnTimer);t0=Date.now();_wnTimer=setTimeout(closeWhatsNew,left);};
