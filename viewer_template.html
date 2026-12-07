@@ -439,7 +439,6 @@
      sit like an icon in the section header without ballooning its height. */
   .myteam-ic-img{width:auto;height:34px;image-rendering:pixelated;margin:-6px -2px;flex:none}
   .myteam-hint{color:var(--muted-foreground);font-size:11px;font-family:'JetBrains Mono',ui-monospace,monospace}
-  .calcfoot{margin-top:14px;padding:10px 14px;background:var(--panel);border:1px solid var(--line);border-radius:10px;line-height:1.5}
   .myrow{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-bottom:7px}
   .mybtn{padding:3px 9px;border-radius:6px;border:1px solid var(--line);background:var(--panel2);color:var(--accent);cursor:pointer;font-size:12px;font-weight:600}
   .mybtn:hover{border-color:var(--accent)}
@@ -4720,8 +4719,7 @@ function renderDmg(){
       </div></div>
       </div>
     </div>
-    <div id="dmgresults"></div>
-    <div class="small calcfoot"><b>VGC doubles only.</b> Champions ruleset (lv50, IVs max, 1 SP = 8 EV — 32 SP/stat ≡ old 252 EV cap, 66 SP total). <b>Modeled:</b> STAB · type chart · spread · stat boosts · status (burn/Guts) · current HP (Multiscale) · weather (incl. extremes Harsh Sun/Heavy Rain/Strong Winds) · terrains (Electric/Grassy/Misty/Psychic, grounded only; Grassy halves EQ) · screens (×0.5 singles / ×2/3 doubles, Aurora Veil snow-only; crit bypasses) · Helping Hand · Friend Guard (doubles) · Power Spot · Battery · Steely Spirit · Flower Gift · Crit (ignores +def/-atk boosts; Sniper ×2.25) · Trick/Magic/Wonder Room · Gravity (ground hits Flying, suppresses Levitate) · <b>multi-hit moves</b> (Triple Axel/Triple Kick escalating BP; Population Bomb/Bullet Seed; Skill Link → max hits; Beat Up — up to 4 healthy allies (counter), BP 5+⌊base Atk/10⌋ each, user's Atk + Dark STAB) · <b>move quirks</b>: Foul Play (defender Atk) · Body Press (user Def) · Psyshock/Psystrike/Secret Sword (target Def) · Facade (2× + ignores burn when statused) · Hex/Venoshock/Brine/Acrobatics/Knock Off · Low Kick/Grass Knot/Heavy Slam (weight) · Water Spout/Eruption (HP%) · <b>Intimidate auto-apply</b> (with Clear Body / Hyper Cutter / Inner Focus / Scrappy / Own Tempo / Oblivious immunity; Defiant counters; Competitive on special) · <b>contact/flag abilities</b>: Tough Claws ×1.3 (contact) · Iron Fist ×1.2 (punch) · Mega Launcher ×1.5 (pulse) · Strong Jaw ×1.5 (bite) · Sharpness ×1.5 (slicing) · Punk Rock ×1.3 atk / ×0.5 def (sound) · Soundproof immune (sound) · Bulletproof immune (bullet) · Fluffy ×0.5 contact + ×2 fire · -ate abilities (Pixilate/Aerilate/Refrigerate/Galvanize: Normal→type ×1.2 STAB) · Adaptability · Technician · Tinted Lens · Huge/Pure Power · Solar Power · Sand Force · Sniper · Neuroforce · Overgrow/Blaze/Torrent/Swarm (pinch ×1.5 at ≤⅓ HP) · Analytic ×1.3 (moving-last toggle) · Levitate / type-absorb immunities · Multiscale / Shadow Shield · Filter / Solid Rock / Prism Armor · Thick Fat · Heatproof · Dry Skin (Water immune + Fire ×1.25) · Purifying Salt · Fur Coat · Ice Scales · Choice/Specs/Life Orb/AV/Eviolite/type-boost items · Muscle Band ×1.1 phys · Wise Glasses ×1.1 spec · Expert Belt ×1.2 SE · Metronome stack (×1.0→×2.0) · Light Ball (Pikachu Atk/SpA ×2) · Hustle Atk ×1.5 · Iron Ball grounding · <b>result-panel readouts</b>: effective accuracy (Wide Lens/Compound Eyes/Victory Star/Hustle/No Guard · Bright Powder/Sand Veil/Snow Cloak) · drain + Shell Bell heal-back. · <b>Champions specifics:</b> Fire Mane (Mega Pyroar) · Fairy Aura toggle (Mega Floette-Eternal) · Eelevate ground-immunity (Mega Eelektross) · Mega Sol personal-sun (Mega Meganium) · Dragonize (Mega Feraligatr, Normal→Dragon ×1.2 STAB) · Piercing Drill (Mega Excadrill, note only — Protect not modeled) · Aura Guard (Mega Lucario Z: contact ×0.5) · Weather Ball type shift · Reg-C patches (Make It Rain acc 95 · Meteor Assault 170 · Slash 80).</div>`;
+    <div id="dmgresults"></div>`;
   wireSlot('a',A);wireSlot('b',B);
   // Field button handlers (single-click). Doubles is hard-pinned (see line ~838) — no Singles toggle in UI.
   document.querySelectorAll('[data-grp="weat"]').forEach(b=>b.onclick=()=>{
@@ -5562,8 +5560,12 @@ addEventListener('hashchange', () => { _applyRoute(_parseHash()); });
 
 // Drop the user where they're most likely to start typing for each view.
 function autoFocusForView(v){
-  // setTimeout 0 to let the view's render() finish + DOM settle first.
-  setTimeout(()=>{
+  // setTimeout 0 to let the view's render() finish + DOM settle first. Then wait
+  // for the What's New poster (if it's showing) — focusing a picker on mobile pops
+  // the keyboard + a dropdown (z-index 260) over the poster. Skip if the user has
+  // switched views by the time it closes.
+  setTimeout(()=>(window._btWhatsNew||Promise.resolve()).then(()=>{
+    if(view!==v) return;
     if(v==='poke' || v==='team'){
       const s=document.getElementById('search');
       if(s && s.style.visibility!=='hidden'){s.focus();s.select?.();}
@@ -5585,7 +5587,7 @@ function autoFocusForView(v){
         : document.getElementById('a_search');
       if(target){target.focus();target.select?.();}
     }
-  }, 0);
+  }), 0);
 }
 // Datalists used by multiple views (Find Team needs formelist before Damage Calc
 // is first rendered). Created once, idempotently overwritten by renderDmg.
