@@ -1963,7 +1963,7 @@ def main() -> None:
     dex = {"formes": dex_formes, "moves": dex_moves, "typechart": typechart,
            "items": dex_items, "learnsets": dex_learnsets,
            "itemDesc": dex_item_desc, "abilityDesc": dex_ability_desc,
-           "legalSpecies": dex_legal_species}
+           "legalSpecies": dex_legal_species, "reg": CHAMPIONS_REG}
     DEX_JSON.write_text(json.dumps(dex, ensure_ascii=False, indent=2))
     # re-save teams.json with the forme annotations
     TEAMS_JSON.write_text(json.dumps(teams, ensure_ascii=False, indent=2))

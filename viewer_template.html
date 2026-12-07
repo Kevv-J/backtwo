@@ -994,6 +994,57 @@
     border-radius:11px;padding:0 8px;font-size:10.5px;font-family:'JetBrains Mono',ui-monospace,monospace;margin-right:3px}
   #tbaudit .tba-actions{display:flex;gap:10px;justify-content:flex-end}
   /* ─── Enemy spread-match modal (borrow EV spreads for open-team-sheet) ─── */
+  /* ---------- WHAT'S NEW (release poster) ---------- */
+  #whatsnew{display:none;position:fixed;inset:0;z-index:180;background:rgba(4,6,10,0.72);
+    align-items:center;justify-content:center;padding:20px;backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
+  #whatsnew.open{display:flex;animation:wnFade .25s ease-out}
+  #whatsnew .wn-card{position:relative;width:100%;max-width:620px;max-height:92vh;overflow:auto;border-radius:16px;
+    background:radial-gradient(120% 80% at 0% 0%,rgba(34,211,238,0.16),transparent 55%),
+               radial-gradient(120% 80% at 100% 0%,rgba(167,139,250,0.20),transparent 55%),var(--panel);
+    border:1px solid var(--border-strong);box-shadow:0 24px 70px rgba(0,0,0,0.65);padding:18px 22px 16px;animation:wnPop .35s cubic-bezier(.2,.9,.3,1.2)}
+  #whatsnew .wn-close{position:absolute;top:10px;right:12px;background:transparent;border:none;color:var(--muted-foreground);font-size:20px;cursor:pointer;line-height:1;padding:4px 6px}
+  #whatsnew .wn-close:hover{color:var(--foreground)}
+  #whatsnew .wn-kicker{display:inline-block;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:10.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;
+    color:#0b0d12;background:linear-gradient(90deg,var(--atk-color),var(--def-color));border-radius:999px;padding:3px 10px}
+  #whatsnew .wn-title{font-family:'Rajdhani','Inter',sans-serif;font-size:25px;font-weight:700;line-height:1.1;margin:8px 0 4px;
+    background:linear-gradient(90deg,#fff,#cfd6ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+  #whatsnew .wn-sub{color:var(--muted-foreground);font-size:12.5px;line-height:1.45;margin-bottom:6px}
+  #whatsnew .wn-megas{display:flex;justify-content:space-around;gap:6px;margin:2px 0 4px;padding:6px 4px 0;border-radius:12px;
+    background:linear-gradient(180deg,rgba(255,255,255,0.04),transparent)}
+  #whatsnew .wn-mega{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10.5px;color:var(--muted-foreground);font-weight:600}
+  #whatsnew .wn-mega img{width:68px;height:68px;image-rendering:auto;filter:drop-shadow(0 6px 12px rgba(167,139,250,0.35));animation:wnFloat 3s ease-in-out infinite}
+  #whatsnew .wn-mega:nth-child(2) img{animation-delay:-.75s} #whatsnew .wn-mega:nth-child(3) img{animation-delay:-1.5s} #whatsnew .wn-mega:nth-child(4) img{animation-delay:-2.25s}
+  #whatsnew .wn-h{font-family:'Rajdhani','Inter',sans-serif;font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--atk-color);margin:10px 0 4px}
+  #whatsnew .wn-mons{display:flex;flex-wrap:wrap;gap:2px}
+  #whatsnew .wn-mons img{width:36px;height:36px;transition:transform .15s}
+  #whatsnew .wn-mons img:hover{transform:scale(1.25)}
+  #whatsnew .wn-items{display:flex;flex-wrap:wrap;gap:6px}
+  #whatsnew .wn-item{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;background:var(--muted);border:1px solid var(--border);border-radius:999px;padding:2px 9px 2px 4px}
+  #whatsnew .wn-item img{width:20px;height:20px}
+  #whatsnew ul.wn-list{margin:0;padding-left:18px;font-size:12px;line-height:1.5;color:var(--foreground)}
+  #whatsnew ul.wn-list b{color:var(--def-color)}
+  #whatsnew .wn-soon{margin:0 0 6px;display:flex;gap:10px;align-items:center;font-size:12.5px;border:1px dashed var(--mc-border);background:var(--mc-bg);color:var(--mc-color);border-radius:10px;padding:9px 12px}
+  #whatsnew .wn-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
+  #whatsnew .wn-btn{border-radius:8px;padding:8px 14px;font-weight:700;font-size:12.5px;cursor:pointer;border:1px solid var(--border-strong);background:transparent;color:var(--foreground)}
+  #whatsnew .wn-btn.primary{border:none;color:#0b0d12;background:linear-gradient(90deg,var(--atk-color),var(--def-color))}
+  #whatsnew .wn-timer{position:absolute;left:0;bottom:0;height:3px;width:100%;border-radius:0 0 16px 16px;transform-origin:left;
+    background:linear-gradient(90deg,var(--atk-color),var(--def-color));opacity:.85}
+  #whatsnew .wn-timer.run{animation:wnTimer var(--wn-ms,5000ms) linear forwards}
+  #whatsnew .wn-card:hover .wn-timer.run,#whatsnew .wn-card:focus-within .wn-timer.run{animation-play-state:paused}
+  @keyframes wnFade{from{opacity:0}to{opacity:1}}
+  @keyframes wnPop{from{opacity:0;transform:translateY(14px) scale(.96)}to{opacity:1;transform:none}}
+  @keyframes wnFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+  @keyframes wnTimer{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+  @media (max-width:640px){
+    #whatsnew{padding:10px}
+    #whatsnew .wn-card{padding:18px 16px 14px}
+    #whatsnew .wn-title{font-size:23px}
+    #whatsnew .wn-mega img{width:58px;height:58px}
+    #whatsnew .wn-mons img{width:34px;height:34px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    #whatsnew.open,#whatsnew .wn-card,#whatsnew .wn-mega img{animation:none}
+  }
   #spreadmatch{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.78);z-index:175;
     align-items:center;justify-content:center;padding:24px;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
   #spreadmatch.open{display:flex}
@@ -1239,6 +1290,7 @@
     <button class="hm-item" data-help="tour">↦ Take the tour</button>
     <button class="hm-item" data-help="hotkeys">⌘ Hotkeys (<span>?</span>)</button>
     <button class="hm-item" data-help="guide">📖 Open Guide</button>
+    <button class="hm-item" data-help="whatsnew">✦ What's new</button>
     <button class="hm-item" data-help="about">ⓘ About backtwo</button>
   </div>
 </header>
@@ -1350,6 +1402,14 @@
     </div>
 
     <div class="atag" style="margin-top:14px"><span id="freshness-about"></span> · build v{{BUILD_SHA}} · {{BUILD_DATE}}</div>
+  </div>
+</div>
+
+<div id="whatsnew" role="dialog" aria-modal="false" aria-labelledby="wn-title">
+  <div class="wn-card" id="wn-card">
+    <button class="wn-close" id="wn-close" aria-label="Close">×</button>
+    <div id="wn-body"></div>
+    <div class="wn-timer" id="wn-timer"></div>
   </div>
 </div>
 
@@ -1614,8 +1674,10 @@ function representativeSet(e){const m={};e.sets.forEach(s=>{const k=s.item+'|'+s
   return Object.values(m).sort((a,b)=>b.n-a.n)[0]||e.sets[0];}
 // Reg scope: every reg is additive over the prior (M-D ⊇ M-C ⊇ M-B ⊇ M-A), so the
 // archive always shows ALL teams. The per-reg pill toggle was removed (it grew a
-// pill per regulation); regFilter is now just the newest reg in the data, for labels.
-let regFilter=ALL_REGS[ALL_REGS.length-1]||'M-A';
+// pill per regulation); regFilter is only a label (the current regulation).
+// Label with the CURRENT regulation (DEX.reg = CHAMPIONS_REG from the build),
+// falling back to the newest reg that has teams.
+let regFilter=DEX.reg||ALL_REGS[ALL_REGS.length-1]||'M-A';
 function teamInScope(t){return true;}
 // Newest first: by date, then newer reg, then higher team number (PC12 > PC3).
 const _teamNum=t=>+(String(t.team_id||'').match(/\d+$/)||[0])[0];
@@ -5272,7 +5334,7 @@ function doFind(){
 // ---------- TEAMS VIEW ----------
 function renderTeams(){
   let f=scopeTeams;if(q)f=scopeTeams.filter(t=>(t.description+' '+t.creator+' '+t.owner_handle+' '+t.event+' '+t.mons.map(m=>m.forme||m.name).join(' ')).toLowerCase().includes(q));
-  document.getElementById('teampad').innerHTML=`<div class="meta" style="margin-bottom:10px">${f.length} teams in scope (${regFilter})</div>`+
+  document.getElementById('teampad').innerHTML=`<div class="meta" style="margin-bottom:10px">${f.length} teams · Reg ${ALL_REGS.map(r=>r.replace(/^M-/,'')).join('/')} · newest first</div>`+
     f.slice(0,250).map(t=>teamCard(t,null)).join('')+(f.length>250?'<div class="empty">Showing first 250 — refine search.</div>':'');
 }
 
@@ -7317,6 +7379,7 @@ if(_helpPill){
     if(kind === 'hotkeys') document.getElementById('helpoverlay').style.display = 'flex';
     if(kind === 'guide')   openGuide();
     if(kind === 'about')   document.getElementById('aboutoverlay')?.classList.add('open');
+    if(kind === 'whatsnew') openWhatsNew(false);
   });
 }
 
@@ -7361,7 +7424,9 @@ document.addEventListener('keydown', (e) => {
     if(location.hash.length > 1 || location.search.length > 1) return;
     const ref = document.referrer || '';
     if(ref && MSG_HOSTS.some(h => ref.includes(h))) return;
-    setTimeout(_showSplash, 600);  // let the page settle first
+    // let the page settle first — and wait for the What's New poster (defined
+    // later in the file, hence the 0ms tick) so the two modals never stack.
+    setTimeout(()=>(window._btWhatsNew||Promise.resolve()).then(()=>setTimeout(_showSplash, 600)), 0);
   }catch(e){}
 })();
 
@@ -7453,6 +7518,92 @@ function tpageview(path, title){                  // SPA pageview per view switc
   if(days>=60)fresh.classList.add('very-stale');
 })();
 
+// ---------- WHAT'S NEW ----------
+// Release poster. Auto-shows ONCE per release (localStorage 'bt_whatsnew_seen'
+// holds the last-seen id) and closes itself after 5s — the countdown bar pauses
+// while hovered/focused. Re-openable any time from the ? help menu (no auto-close
+// then). For the next release, edit WHATS_NEW and bump its id.
+const WHATS_NEW={
+  id:'reg-md-2026-12',
+  kicker:'Regulation M-D',
+  title:'M-D is live in the Damage Calc',
+  sub:'Every newly legal Pokémon, Mega and item is now in the Damage Calc and Team Builder.',
+  megas:['Latias-Mega','Latios-Mega','Heatran-Mega','Tatsugiri-Mega'],
+  mons:['Dondozo','Tatsugiri','Regieleki','Regidrago','Regigigas','Heatran','Latias','Latios','Cobalion','Terrakion',
+        'Virizion','Greninja-Bond','Porygon-Z','Flygon','Zangoose','Regirock','Regice','Registeel','Flamigo',
+        'Grafaiai','Kecleon','Seviper','Grumpig','Cryogonal'],
+  items:['Choice Band','Choice Specs','Assault Vest','Weakness Policy','Mirror Herb','Flame Orb','Toxic Orb','Adrenaline Orb'],
+  notes:[
+    '<b>Commander</b>: Dondozo toggle for +2 to every stat, and spread moves hit it as single-target',
+    '<b>Toxic Boost</b> now ×2 · <b>Flash Fire</b> boost carries through Mega Evolution',
+    '<b>Slow Start</b>, <b>Special Order</b>, <b>Unaware</b>, <b>Crush Grip</b> modeled · Transistor fixed to ×1.3',
+    'December 2 balance patch: Rock Slide 95% acc, Screech / Metal Sound / Steel Wing / Frost Breath 100%',
+  ],
+  autoMs:5000,
+};
+const _wnSprite=f=>{const sl=DEX.formes[f]?.sprite;return sl?`<img src="data/sprites/${sl}.png" alt="${esc(f)}" title="${esc(f)}" loading="lazy" onerror="this.remove()">`:'';};
+let _wnTimer=null, _wnResolve=null;
+function closeWhatsNew(){
+  const ov=document.getElementById('whatsnew');if(!ov||!ov.classList.contains('open'))return;
+  ov.classList.remove('open');clearTimeout(_wnTimer);_wnTimer=null;
+  try{localStorage.setItem('bt_whatsnew_seen',WHATS_NEW.id);}catch(e){}
+  if(_wnResolve){_wnResolve();_wnResolve=null;}
+}
+function openWhatsNew(auto){
+  const ov=document.getElementById('whatsnew'), body=document.getElementById('wn-body');if(!ov||!body)return;
+  const W=WHATS_NEW;
+  body.innerHTML=`
+    <span class="wn-kicker">✦ ${esc(W.kicker)}</span>
+    <div class="wn-title" id="wn-title">${esc(W.title)}</div>
+    <div class="wn-sub">${W.sub}</div>
+    <div class="wn-soon">⏳ <span><b>M-D teams: coming soon.</b> The archive updates 3× a week and will pick them up as soon as VGCPastes publishes them.</span></div>
+    <div class="wn-megas">${W.megas.map(f=>`<div class="wn-mega">${_wnSprite(f)}<span>${esc(f.replace(/^(.*)-Mega$/,'Mega $1'))}</span></div>`).join('')}</div>
+    <div class="wn-h">${W.mons.length} new Pokémon</div>
+    <div class="wn-mons">${W.mons.map(_wnSprite).join('')}</div>
+    <div class="wn-h">Newly legal items</div>
+    <div class="wn-items">${W.items.map(it=>{const sl=DEX.items?.[it]?.sprite;
+      return `<span class="wn-item">${sl?`<img src="data/sprites/items/${sl}.png" alt="" loading="lazy" onerror="this.remove()">`:''}${esc(it)}</span>`;}).join('')}</div>
+    <div class="wn-h">Calc updates</div>
+    <ul class="wn-list">${W.notes.map(n=>`<li>${n}</li>`).join('')}</ul>
+    <div class="wn-actions">
+      <button class="wn-btn" id="wn-ok">Got it</button>
+      <button class="wn-btn primary" id="wn-calc">Open Damage Calc →</button>
+    </div>`;
+  ov.classList.add('open');
+  // Countdown: the bar's CSS animation is the clock (so hover/focus pause it for
+  // free); animationend closes the poster. Manual opens get no countdown.
+  const bar=document.getElementById('wn-timer');
+  // The JS timer is the clock (CSS animationend isn't reliable — background tabs
+  // and some browsers never fire it); the bar is just its visual. Hover/focus
+  // pauses both, leaving resumes with the remaining time.
+  if(bar){bar.classList.remove('run');bar.style.display=auto?'':'none';
+    if(auto){bar.style.setProperty('--wn-ms',W.autoMs+'ms');void bar.offsetWidth;bar.classList.add('run');
+      const card=document.getElementById('wn-card');
+      let left=W.autoMs, t0=Date.now(), paused=false;
+      const arm=()=>{clearTimeout(_wnTimer);t0=Date.now();_wnTimer=setTimeout(closeWhatsNew,left);};
+      const pause=()=>{if(paused)return;paused=true;clearTimeout(_wnTimer);left=Math.max(0,left-(Date.now()-t0));};
+      const resume=()=>{if(!paused||card?.matches(':hover,:focus-within'))return;paused=false;arm();};
+      if(card){card.onmouseenter=pause;card.onfocusin=pause;card.onmouseleave=resume;
+        card.onfocusout=()=>setTimeout(resume,0);}
+      arm();}}
+  document.getElementById('wn-ok')?.addEventListener('click',closeWhatsNew);
+  document.getElementById('wn-calc')?.addEventListener('click',()=>{closeWhatsNew();setView('dmg');
+    try{tcount('whatsnew/cta','what\'s new: open calc');}catch(e){}});
+  try{tcount(auto?'whatsnew/auto':'whatsnew/open','what\'s new: '+W.id);}catch(e){}
+}
+(function(){
+  const ov=document.getElementById('whatsnew');
+  // Other first-visit UI (the hotkey toast) waits on this so they don't stack.
+  window._btWhatsNew=new Promise(res=>{_wnResolve=res;});
+  if(!ov){_wnResolve();return;}
+  document.getElementById('wn-close')?.addEventListener('click',closeWhatsNew);
+  ov.addEventListener('click',e=>{if(e.target===ov)closeWhatsNew();});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')closeWhatsNew();});
+  let seen=null;try{seen=localStorage.getItem('bt_whatsnew_seen');}catch(e){}
+  if(seen===WHATS_NEW.id){_wnResolve();return;}
+  setTimeout(()=>openWhatsNew(true),600);
+})();
+
 // First-visit hotkey toast — show once per browser, gated by localStorage.
 (function(){
   try{
@@ -7463,8 +7614,11 @@ function tpageview(path, title){                  // SPA pageview per view switc
     t.classList.remove('show');
     try{localStorage.setItem('bt_toast_seen','1');}catch(e){}
   };
-  setTimeout(()=>t.classList.add('show'),1200);
-  setTimeout(dismiss,9200);
+  // Wait for the What's New poster (if it's showing) so the two don't stack.
+  (window._btWhatsNew||Promise.resolve()).then(()=>{
+    setTimeout(()=>t.classList.add('show'),1200);
+    setTimeout(dismiss,9200);
+  });
   document.getElementById('toastdismiss')?.addEventListener('click',dismiss);
 })();
 

@@ -35,9 +35,9 @@ REGS: list[tuple[str, str | None]] = [
     ("M-A", "791705272"),
     ("M-B", "1458357160"),
     ("M-C", "2001945654"),
-    # M-D (2026-12-02): VGCPastes has no "Champions M-D" tab yet (checked
-    # 2026-12-05). When it appears, add ("M-D", "<gid>") here + put "M-D" in
-    # SOFT_REGS until it clears the per-reg floor. The viewer needs no change.
+    # Newer regs (M-D, …) don't need adding by hand: discover_reg_tabs() finds
+    # any "Champions M-X" tab by name and scrapes it as a SOFT reg. Pin it here
+    # (and drop it from soft) once it's well above the per-reg floor.
 ]
 
 # Regs still onboarding: a None gid or a fetch failure is skipped gracefully and
@@ -46,6 +46,22 @@ REGS: list[tuple[str, str | None]] = [
 # reg in here when its tab first appears, and out once it's well above the floor.
 # (Empty now: M-A/M-B/M-C are all established.)
 SOFT_REGS: set[str] = set()
+
+
+def discover_reg_tabs() -> dict[str, str]:
+    """Find "Champions M-X" tabs (not "… Featured Teams") on the public sheet's
+    htmlview → {"M-X": gid}. Returns {} on any failure — discovery is
+    best-effort and must never break the scrape of the pinned REGS."""
+    try:
+        r = SESSION.get(f"https://docs.google.com/spreadsheets/d/{SHEET_ID}/htmlview", timeout=60)
+        r.raise_for_status()
+    except requests.RequestException as e:
+        print(f"  WARN tab discovery failed ({e}); using pinned REGS only.", flush=True)
+        return {}
+    found: dict[str, str] = {}
+    for m in re.finditer(r'\{name: "Champions (M-[A-Z])", pageUrl: "[^"]*?gid=(\d+)', r.text):
+        found.setdefault(m.group(1), m.group(2))
+    return found
 
 
 def csv_url(gid: str) -> str:
@@ -257,7 +273,7 @@ VALIDATION_THRESHOLDS = {
 }
 
 
-def validate_scrape(teams: list[dict]) -> list[str]:
+def validate_scrape(teams: list[dict], regs=None, soft=None) -> list[str]:
     """Return list of validation errors. Empty list = OK."""
     errors: list[str] = []
     n_total = len(teams)
@@ -269,9 +285,11 @@ def validate_scrape(teams: list[dict]) -> list[str]:
             f"(VGCPastes sheet likely changed or permission revoked)"
         )
 
-    by_reg = {r: sum(1 for t in teams if t.get("reg") == r) for r, _ in REGS}
-    for reg, _ in REGS:
-        floor = 0 if reg in SOFT_REGS else th["min_per_reg_teams"]
+    regs = REGS if regs is None else regs
+    soft = SOFT_REGS if soft is None else soft
+    by_reg = {r: sum(1 for t in teams if t.get("reg") == r) for r, _ in regs}
+    for reg, _ in regs:
+        floor = 0 if reg in soft else th["min_per_reg_teams"]
         if by_reg.get(reg, 0) < floor:
             errors.append(
                 f"reg {reg} has {by_reg.get(reg, 0)} teams, below floor "
@@ -306,9 +324,19 @@ def main() -> int:
     DATA.mkdir(exist_ok=True)
     CACHE.mkdir(exist_ok=True)
 
+    # Pinned REGS + any newer "Champions M-X" tab found on the sheet (soft).
+    regs = list(REGS)
+    soft = set(SOFT_REGS)
+    pinned = {r for r, _ in REGS}
+    for reg, gid in sorted(discover_reg_tabs().items()):
+        if reg not in pinned:
+            print(f"Discovered new tab: Champions {reg} (gid={gid}) — scraping as a soft reg.", flush=True)
+            regs.append((reg, gid))
+            soft.add(reg)
+
     teams: list[dict] = []
     active_regs = 0
-    for reg, gid in REGS:
+    for reg, gid in regs:
         if not gid:
             print(f"Skipping {reg}: no gid set yet (soft reg, tab not live).", flush=True)
             continue
@@ -316,7 +344,7 @@ def main() -> int:
         try:
             reg_teams = parse_teams(fetch_csv(gid), reg)
         except (requests.RequestException, RuntimeError) as e:
-            if reg in SOFT_REGS:
+            if reg in soft:
                 print(f"  WARN {reg}: fetch/parse failed ({e}); skipping (soft reg).", flush=True)
                 continue
             raise  # an established reg failing hard is a real error — fail closed
@@ -330,13 +358,13 @@ def main() -> int:
         teams = list(pool.map(enrich, teams))
 
     resolved = sum(1 for t in teams if t["raw_paste"])
-    by_reg = {r: sum(1 for t in teams if t.get("reg") == r) for r, _ in REGS}
+    by_reg = {r: sum(1 for t in teams if t.get("reg") == r) for r, _ in regs}
     print(f"Resolved full sets for {resolved}/{len(teams)} teams.", flush=True)
     print(f"Breakdown by reg: {by_reg}", flush=True)
 
     # Validate BEFORE overwriting teams.json so previous good snapshot survives
     # a bad scrape. CI sees the non-zero exit and opens an issue.
-    errors = validate_scrape(teams)
+    errors = validate_scrape(teams, regs, soft)
     if errors:
         print("\n::error::Scrape validation failed:", flush=True)
         for e in errors:
