@@ -857,15 +857,23 @@
     align-items:center;justify-content:center;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);padding:24px}
   #toursplash.open{display:flex}
   #toursplash .ts-box{background:var(--panel);border:1px solid var(--border-strong);border-radius:14px;
-    padding:28px 30px;max-width:440px;width:100%;text-align:center}
+    padding:28px 30px;max-width:500px;width:100%;text-align:center}
   #toursplash .ts-title{font-family:'Rajdhani','Inter',sans-serif;font-size:22px;font-weight:700;
     margin-bottom:12px;letter-spacing:0;line-height:1.2}
   #toursplash .ts-title .wm-a{color:var(--atk-color);font-weight:600;text-transform:lowercase}
   #toursplash .ts-title .wm-b{color:var(--def-color);font-weight:700;text-transform:lowercase}
   #toursplash .ts-body{color:var(--muted-foreground);font-size:13px;line-height:1.5;margin-bottom:16px}
-  #toursplash .ts-nag{display:flex;align-items:center;gap:6px;justify-content:center;
-    color:var(--dim);font-size:11px;margin-bottom:14px;cursor:pointer}
-  #toursplash .ts-nag input{cursor:pointer}
+  #toursplash .ts-kicker{display:inline-block;font-family:'Rajdhani','Inter',sans-serif;font-weight:700;font-size:12px;
+    letter-spacing:.08em;text-transform:uppercase;color:var(--atk-color);border:1px solid var(--atk-border);
+    background:var(--atk-bg);border-radius:999px;padding:3px 12px;margin-bottom:10px}
+  #toursplash .ts-paths{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+  #toursplash .ts-path{display:flex;flex-direction:column;align-items:center;gap:5px;padding:16px 12px;
+    border-radius:10px;border:1px solid var(--border);background:var(--muted);color:var(--foreground);
+    cursor:pointer;font-family:inherit;text-align:center;transition:border-color .12s,background .12s,transform .12s}
+  #toursplash .ts-path:hover,#toursplash .ts-path:focus-visible{border-color:var(--atk-color);background:var(--atk-bg);outline:none;transform:translateY(-1px)}
+  #toursplash .ts-path-ic{font-size:26px;line-height:1}
+  #toursplash .ts-path-t{font-family:'Rajdhani','Inter',sans-serif;font-weight:700;font-size:16px;color:var(--atk-color)}
+  #toursplash .ts-path-d{font-size:11px;color:var(--muted-foreground);line-height:1.45}
   #toursplash .ts-actions{display:flex;gap:10px;justify-content:center}
   .ts-btn{padding:9px 18px;border-radius:6px;border:1px solid var(--border);background:transparent;
     color:var(--muted-foreground);font-family:'Rajdhani','Inter',sans-serif;font-weight:600;
@@ -946,10 +954,36 @@
   .tour-focus{outline:2px solid var(--atk-color);outline-offset:2px;
     box-shadow:0 0 0 4px rgba(6,182,212,0.35), 0 0 24px 2px rgba(6,182,212,0.4);
     animation:tour-focus-pulse .9s ease-in-out infinite;position:relative;z-index:200}
+  /* Press cue — spinning colour ring + label around a control the tour is
+     about to click, then a visible press, so a page change never comes out
+     of nowhere. See _tourClickCue. */
+  @property --cue-a{syntax:'<angle>';inherits:false;initial-value:0deg}
+  .tour-cue{position:fixed;z-index:197;pointer-events:none}
+  .tour-cue-ring{position:absolute;inset:0;border-radius:12px;padding:3px;
+    background:conic-gradient(from var(--cue-a),#06b6d4,#a855f7,#f59e0b,#22c55e,#06b6d4);
+    -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
+    mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);
+    animation:tour-cue-spin 1s linear infinite;filter:drop-shadow(0 0 8px rgba(6,182,212,.8)) drop-shadow(0 0 16px rgba(168,85,247,.5))}
+  @keyframes tour-cue-spin{to{--cue-a:360deg}}
+  .tour-cue-lbl{position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);white-space:nowrap;
+    background:var(--atk-color);color:#0c0e12;font-family:'Rajdhani','Inter',sans-serif;font-weight:700;font-size:13px;
+    letter-spacing:.04em;padding:3px 11px;border-radius:999px;box-shadow:0 4px 14px rgba(0,0,0,.5);
+    animation:tour-cue-lbl-in .25s ease-out}
+  .tour-cue.below .tour-cue-lbl{bottom:auto;top:calc(100% + 8px)}
+  .tour-cue.side .tour-cue-lbl{left:auto;bottom:auto;right:calc(100% + 10px);top:50%;transform:translateY(-50%);animation-name:tour-cue-lbl-side}
+  @keyframes tour-cue-lbl-in{from{opacity:0;transform:translate(-50%,4px)}to{opacity:1;transform:translate(-50%,0)}}
+  @keyframes tour-cue-lbl-side{from{opacity:0;transform:translate(-4px,-50%)}to{opacity:1;transform:translate(0,-50%)}}
+  .tour-cue::after{content:'';position:absolute;inset:0;border-radius:12px;border:2px solid var(--atk-color);opacity:0}
+  .tour-cue.press .tour-cue-ring{transform:scale(.94);transition:transform .12s}
+  .tour-cue.press::after{animation:tour-cue-ripple .5s ease-out forwards}
+  @keyframes tour-cue-ripple{from{opacity:1;transform:scale(1)}to{opacity:0;transform:scale(1.5)}}
+  .tour-pressing{transform:scale(.94)!important;filter:brightness(1.35);transition:transform .1s,filter .1s}
+  @media (prefers-reduced-motion:reduce){.tour-cue-ring{animation:none}.tour-cue.press::after{animation:none}}
   @keyframes tour-focus-pulse{0%,100%{box-shadow:0 0 0 4px rgba(6,182,212,0.35), 0 0 24px 2px rgba(6,182,212,0.4)}50%{box-shadow:0 0 0 8px rgba(6,182,212,0.25), 0 0 32px 4px rgba(6,182,212,0.55)}}
   /* Mobile: the tooltip detaches from the spotlight and docks at the bottom.
      Clears the bottom-nav via safe-area + nav height. */
   @media (max-width:640px){
+    #toursplash .ts-paths{grid-template-columns:1fr}
     #tourtip{position:fixed;left:8px;right:8px;bottom:calc(var(--bottom-nav-h) + max(8px,env(safe-area-inset-bottom)) + 8px);
       top:auto;max-width:none;min-width:0;border-radius:12px 12px 8px 8px}
     /* Header helpers hide on mobile — help lives in the tour + Guide */
@@ -1447,11 +1481,14 @@
     <div id="toursplash-title" class="ts-title">
       <span class="wm-a">back</span><span class="wm-b">two</span> — a VGC Champions companion
     </div>
-    <div class="ts-body">Meta browser, damage calc, and a team-preview scout. Take a quick guided tour so the good parts aren't hidden?</div>
-    <label class="ts-nag"><input type="checkbox" id="tourskip"> Don't show again</label>
+    <div class="ts-kicker">↦ Guided tour · ~1 min</div>
+    <div class="ts-body">We'll show you how to get damage calcs against the team you're actually facing. Pick the one that fits how you play — you can skip or exit any time.</div>
+    <div class="ts-paths">
+      <button class="ts-path" type="button" data-journey="ladder"><span class="ts-path-ic" aria-hidden="true">🎮</span><span class="ts-path-t">Ranked ladder tour</span><span class="ts-path-d">Team preview → find their team → ⚔ Fight → calcs</span></button>
+      <button class="ts-path" type="button" data-journey="ots"><span class="ts-path-ic" aria-hidden="true">🏆</span><span class="ts-path-t">Tournament (Bo3) tour</span><span class="ts-path-d">Paste their open team sheet → borrow real spreads → calcs</span></button>
+    </div>
     <div class="ts-actions">
-      <button class="ts-btn ts-btn-primary" id="tourskipbtn">Skip</button>
-      <button class="ts-btn ts-btn-accent" id="tourstartbtn">Take the tour →</button>
+      <button class="ts-btn" id="tourskipbtn">Skip the tour</button>
     </div>
   </div>
 </div>
@@ -6137,11 +6174,9 @@ function _tbCancelSave(){ document.getElementById('tbaudit').classList.remove('o
 // AbortSignal so Skip cancels mid-simulation cleanly. See the design plan for
 // architecture. Version-keyed dismissal: bump vgc.tour.v2 → v3 when the tour
 // materially changes (re-triggers auto-splash for returning users).
-const TOUR_KEY = 'vgc.tour.v2';
-const MSG_HOSTS = ['wa.me','api.whatsapp.com','web.whatsapp.com','t.co','discord.com','discordapp.com','messenger.com','fb.me'];
+const TOUR_KEY = 'vgc.tour.v3';   // v3: split into Ladder / Tournament journeys
 
-// The Champions sample team we simulate a fill of during the builder demo.
-// Names + items + abilities + EVs + moves are the paste the user provided.
+// The sample Champions team both journeys pre-save as "my team".
 const TOUR_CHAMPIONS_TEAM = [
   { name:'Staraptor',  item:'Staraptite',  ability:'Intimidate',   nature:'Jolly',
     ev:{hp:32,def:2,spe:32},                     moves:['Brave Bird','Close Combat','Roost','Protect'] },
@@ -6279,267 +6314,139 @@ function _tourGoToView(v, opts={}){
   });
 }
 
-// Type a value character-by-character into a smart-picker input, then commit
-// via mousedown on the top matching dropdown option (matches attachSmartPicker
-// commit semantics — see line ~3253 of the file).
-async function _tourFillSmartPicker(inputEl, value, opts={}){
-  if(!inputEl) return;
-  const { delay=60, commitPause=280, signal } = opts;
-  inputEl.focus();
-  inputEl.value = '';
-  inputEl.dispatchEvent(new Event('input', { bubbles:true }));
-  await _sleep(140, signal);
-  // Type character-by-character so the dropdown filters live and the user
-  // reads what's being entered.
-  for(const ch of value){
-    if(signal?.aborted) return;
-    inputEl.value += ch;
-    inputEl.dispatchEvent(new Event('input', { bubbles:true }));
-    await _sleep(delay, signal);
-  }
-  await _sleep(commitPause, signal);
-  if(signal?.aborted) return;
-  // Commit via mousedown on the first option (matches attachSmartPicker's
-  // commit path — see how it wires opt.addEventListener('mousedown', …)).
-  const opt = document.querySelector('.smartpicker-dropdown .smartpicker-option');
-  if(opt){
-    opt.dispatchEvent(new MouseEvent('mousedown', { bubbles:true, cancelable:true }));
-  } else {
-    // No match — blur cleanly so the picker closes.
-    inputEl.blur();
-  }
-  await _sleep(220, signal);
+// ── Shared tour fixtures ───────────────────────────────────────────────────
+// The sample "my team" both journeys pre-save (restored on tour end).
+const _TOUR_STAT_LBL = {hp:'HP',atk:'Atk',def:'Def',spa:'SpA',spd:'SpD',spe:'Spe'};
+const TOUR_MY_RAW = TOUR_CHAMPIONS_TEAM.map(s => [
+  `${s.name} @ ${s.item}`, `Ability: ${s.ability}`,
+  'EVs: ' + Object.entries(s.ev).map(([k,v]) => `${v} ${_TOUR_STAT_LBL[k]}`).join(' / '),
+  `${s.nature} Nature`, ...s.moves.map(m => '- ' + m),
+].join('\n')).join('\n\n');
+function _tourPresetMyTeam(){
+  if(myTeam?.raw === TOUR_MY_RAW) return;
+  try{ localStorage.setItem('vgc_myteam_raw', TOUR_MY_RAW); }catch(e){}
+  myTeam = parseShowdown(TOUR_MY_RAW); myTeam.raw = TOUR_MY_RAW;
+  if(view === 'dmg') renderDmg();
 }
-
-// Fill all 6 builder slots — state-first commit path. Previous version relied
-// on smart-picker's usage-sorted matches[0] which returned "Raichu-Mega-Y" for
-// "Raichu" (Mega-Y outranked base in the picker), and race-attacked stale DOM
-// refs after tbRender() blew away #tb-slots.innerHTML on every commit.
-//
-// New approach: mutate tbSlots[i] state directly (name/item/ability/nature/ev/moves),
-// call tbRender() once per slot, then wait a frame for layout to settle. The
-// per-character typing animation is still shown for the mon field only — the
-// rest of the fields snap in visually via the re-render for speed. This makes
-// the fill deterministic AND ~3× faster.
-async function _tourFillBuilder(team, signal){
-  const ov = document.getElementById('builderoverlay');
-  ov?.classList.add('tour-lock');
-  document.activeElement?.blur?.();
-  try {
-    // Wipe all 6 slots up-front so a stale user team can't leak into the
-    // Champions demo (e.g. moves the user had but our spec doesn't overwrite).
-    // Fresh _tbBlankSlot() shape matches what the builder expects.
-    for(let i=0; i<6; i++){ tbSlots[i] = _tbBlankSlot(); }
-    tbRender();
-    for(let i=0; i<team.length; i++){
-      if(signal?.aborted) return;
-      const slot = document.querySelector(`#tb-slots .tb-slot[data-i="${i}"]`);
-      if(!slot) return;
-      await _tourBringIntoView(slot);
-      if(signal?.aborted) return;
-      const spec = team[i];
-
-      const nameInp = slot.querySelector('[data-field="name"]');
-      if(nameInp && !_tourCtx?.fastForward){
-        nameInp.readOnly = true;
-        nameInp.classList.add('tour-typing');
-        try {
-          nameInp.focus();
-          nameInp.value = '';
-          for(const ch of spec.name){
-            if(signal?.aborted) return;
-            nameInp.value += ch;
-            nameInp.dispatchEvent(new Event('input', { bubbles:true }));
-            await _sleep(28, signal);
-          }
-          await _sleep(180, signal);
-          document.querySelectorAll('.smartpicker-dropdown').forEach(d => d.remove());
-          nameInp.blur();
-          await _sleep(60, signal);
-        } finally {
-          nameInp.readOnly = false;
-          nameInp.classList.remove('tour-typing');
-        }
-      }
-      if(signal?.aborted) return;
-      // State-first commit. Blank base (already assigned above by _tbBlankSlot).
-      tbSlots[i].name    = spec.name;
-      tbSlots[i].item    = spec.item;
-      tbSlots[i].ability = spec.ability;
-      tbSlots[i].nature  = spec.nature;
-      tbSlots[i].forme   = jsForme(spec.name, spec.item) || spec.name;
-      tbSlots[i].moves   = ['','','',''];
-      for(let m=0; m<4; m++){ if(spec.moves[m]) tbSlots[i].moves[m] = spec.moves[m]; }
-      tbSlots[i].ev = zeroEV();
-      for(const [k, v] of Object.entries(spec.ev)){
-        if(tbSlots[i].ev.hasOwnProperty(k)) tbSlots[i].ev[k] = v;
-      }
-      try { correctMegaAbility(tbSlots[i]); } catch(_){}
-      // Only render per-slot in the normal path (user watches slots fill one
-      // by one). Under fastForward, skip the render — final tbRender at the
-      // end catches all commits and keeps us inside the 900ms budget.
-      if(!_tourCtx?.fastForward){
-        tbRender();
-        await _tourRafSleep(signal);
-        await _sleep(320, signal);
-      }
-    }
-    // Belt-and-braces final render (also the only render in fastForward).
-    tbRender();
+// Ladder: make sure Find Team has the Big 6 picked.
+function _tourEnsureFindPicks(){
+  if((findPicks || []).some(Boolean)) return;
+  for(let i=0; i<6; i++){
+    const m = (typeof findMatches === 'function') ? findMatches(TOUR_BIG6[i]) : [];
+    if(m.length) findPicks[i] = m[0];
+  }
+}
+// Tournament: a real archive team turned into an open team sheet (species,
+// items, abilities, moves — no EVs/natures). Picked at runtime so it always
+// exists in the data: the six-species line-up shared by the most teams,
+// preferring one with Kingambit (the matchup step's target).
+let _tourOtsCache = null;
+function _tourOtsRaw(){
+  if(_tourOtsCache) return _tourOtsCache;
+  const groups = new Map();
+  for(const t of scopeTeams){           // newest first → first seen = newest
+    if((t.mons || []).length !== 6) continue;
+    if(!t.mons.some(m => monHasSpread({ev:m.ev, evs:m.evs}))) continue;
+    const sig = _teamSig(t.mons).join('|');
+    const gr = groups.get(sig) || {n:0, t}; gr.n++; groups.set(sig, gr);
+  }
+  let best = null, bestScore = -1;
+  for(const gr of groups.values()){
+    const sc = (gr.t.mons.some(m => /kingambit/i.test(m.name || m.forme || '')) ? 1000 : 0) + gr.n;
+    if(sc > bestScore){ bestScore = sc; best = gr.t; }
+  }
+  if(!best) return '';
+  _tourOtsCache = best.mons.map(m => [
+    `${m.name || m.forme}${m.item ? ' @ ' + m.item : ''}`,
+    m.ability ? `Ability: ${m.ability}` : '',
+    ...(m.moves || []).filter(Boolean).map(x => '- ' + x),
+  ].filter(Boolean).join('\n')).join('\n\n');
+  return _tourOtsCache;
+}
+// Put the sheet in the enemy box and Save → opens the spread-match modal.
+async function _tourOtsSave(signal){
+  if(document.querySelector('#spreadmatch.open')) return;
+  const d = document.querySelector('details.enemyteam'); if(d) d.open = true;
+  const ta = document.getElementById('enemyta');
+  if(ta) ta.value = _tourOtsRaw();
+  document.getElementById('enemysave')?.click();
+  await _waitFor('#spreadmatch.open .sm-team', signal, 2000).catch(()=>{});
+}
+// Press cue: a spinning colour ring + "👆 Clicking X" label around `el`,
+// held long enough to read, then a visible press (shrink + ripple). The caller
+// performs the actual click/navigation right after this resolves.
+// `pos` places the label away from the tour tip: 'above' | 'below' | 'side'
+// (default: beside header tabs, whose tip sits below them; else above).
+async function _tourClickCue(el, signal, label, pos){
+  if(!el || _tourCtx?.fastForward) return;
+  const r = el.getBoundingClientRect(), pad = 5;
+  const cue = document.createElement('div');
+  pos = pos || (r.top < 48 ? 'side' : 'above');
+  cue.className = 'tour-cue' + (pos === 'above' ? '' : ' ' + pos);
+  Object.assign(cue.style, { top:(r.top-pad)+'px', left:(r.left-pad)+'px',
+    width:(r.width+2*pad)+'px', height:(r.height+2*pad)+'px' });
+  cue.innerHTML = '<div class="tour-cue-ring"></div>';
+  if(label){ const l = document.createElement('div'); l.className = 'tour-cue-lbl'; l.textContent = '👆 ' + label; cue.appendChild(l); }
+  document.body.appendChild(cue);
+  // Keep the label on-screen (small buttons near the viewport edge).
+  const lbl = cue.querySelector('.tour-cue-lbl');
+  if(lbl){ const lr = lbl.getBoundingClientRect();
+    if(lr.left < 8) lbl.style.marginLeft = (8 - lr.left) + 'px';
+    else if(lr.right > innerWidth - 8) lbl.style.marginLeft = (innerWidth - 8 - lr.right) + 'px'; }
+  el.classList.add('tour-focus');
+  try{
+    await _sleep(1400, signal);
+    cue.classList.add('press'); el.classList.add('tour-pressing');
+    await _sleep(220, signal);
   } finally {
-    ov?.classList.remove('tour-lock');
+    el.classList.remove('tour-pressing', 'tour-focus');
+    setTimeout(() => cue.remove(), 380);   // let the ripple finish
   }
 }
-
-// Brief pulse animation on any element to draw the eye — used for "flash the
-// four view tabs in sequence" style effects.
-function _tourFlash(sel){
-  const el = document.querySelector(sel);
-  if(!el) return;
-  el.classList.add('tour-flash');
-  setTimeout(() => el.classList.remove('tour-flash'), 500);
+// Spotlight a button, play the press cue, click it, then pause a beat so the
+// result is clearly caused by the click.
+async function _tourPressBtn(btn, ctx, label){
+  if(!btn) return;
+  await _tourBringIntoView(btn);
+  if(ctx.signal.aborted) return;
+  if(!_tourCtx?.fastForward){
+    _positionSpot(btn);
+    _positionTip(btn, 'top');
+    document.getElementById('tourtip').classList.add('open');
+  }
+  // Tip sits above the button → label goes below it.
+  await _tourClickCue(btn, ctx.signal, label || ('Clicking ' + btn.textContent.trim().replace(/\s+/g,' ')), 'below');
+  if(ctx.signal.aborted) return;
+  btn.click();
+  await _sleep(450, ctx.signal);
 }
 
-// ── 22-step tour config ────────────────────────────────────────────────────
+// ── Tour steps ─────────────────────────────────────────────────────────────
 // Each step: { id, view?, prereq(ctx), setup(ctx), spotlight, tip, autoAdvanceMs? }
 // view:   if set, _runStep switches to this view before prereq (so Back/Next
 //         works regardless of traversal direction). Values: 'poke','find','dmg','team'.
-// prereq: run before the step (idempotent state setup). Async.
+// prereq: run before the step (idempotent state setup — Back must work). Async.
 // setup:  run after prereq (simulation like typing, clicking). Takes signal.
 // spotlight: selector OR fn returning selector. Resolved AFTER setup.
 // tip: { title, body, placement }
-// autoAdvanceMs: if set, auto-advance after N ms (unless user hits Skip/Next)
-// Ensure Garchomp's detail view is loaded (idempotent — used by detail-* steps
-// so hitting Back from find-view→stats still shows Garchomp's breakdown).
-async function _ensureDetailGarchomp(signal){
-  if(!document.querySelector('#detail .grid') || selMon !== 'Garchomp'){
-    q = ''; renderPokeList();
-    const row = document.querySelector('#list .row[data-name="Garchomp"]') || document.querySelector('#list .row');
-    if(row){ row.click(); await _waitFor('#detail .grid', signal, 2000).catch(()=>{}); }
-  }
-}
-
-const TOUR_STEPS = [
-  { id:'landing-btn', view:'poke',
-    prereq: async () => { selMon = null; renderLanding(); await _sleep(150); },
-    setup:  async () => {},
-    spotlight: '.landing-tour-btn, .mhero-tour-btn',
-    tip: { title:'This is where you re-launch the tour', body:'The button stays on the home page so you can replay any time — no localStorage tricks.', placement:'top' },
-    autoAdvanceMs: 2400 },
-
-  { id:'views', view:'poke',
-    prereq: async () => {},
-    setup:  async (ctx) => {
-      // Position the spotlight on the tabs FIRST so the user is already looking
-      // there when the flash sequence starts. Otherwise the flash finishes
-      // before the spotlight lands and the user misses the animation.
-      const tabsEl = document.querySelector('.tabs') || document.getElementById('bottomnav');
-      if(tabsEl){
-        await _tourBringIntoView(tabsEl);
-        _positionSpot(tabsEl);
-        _positionTip(tabsEl, 'bottom');
-        document.getElementById('tourtip').classList.add('open');
-        await _sleep(400, ctx.signal);
-      }
-      for(const v of ['find','dmg','team','poke']){
-        if(ctx.signal.aborted) return;
-        const sel = '.tabs .tab[data-view="'+v+'"], #bottomnav .bn[data-view="'+v+'"]';
-        const el = document.querySelector(sel);
-        if(el){ el.classList.add('tour-flash'); setTimeout(()=>el.classList.remove('tour-flash'), 500); }
-        await _sleep(320, ctx.signal);
-      }
-    },
-    spotlight: '.tabs, #bottomnav',
-    tip: { title:'Four views', body:'Pokémon · Find · Calc · Teams — everything backtwo does lives across these four tabs.', placement:'bottom' },
-    autoAdvanceMs: 2600 },
-
-  { id:'pick-mon', view:'poke',
-    prereq: async () => {},
-    setup:  async (ctx) => {
-      q = ''; renderPokeList();
-      const row = document.querySelector('#list .row[data-name="Garchomp"]') || document.querySelector('#list .row');
-      if(!row){
-        const findIdx = TOUR_STEPS.findIndex(s => s.id === 'find-view');
-        if(findIdx > _tourStep) _runStep(findIdx);
-        return;
-      }
-      await _tourBringIntoView(row);
-      if(ctx.signal.aborted) return;
-      // Show the click BEFORE it happens — spotlight+pulse the row, brief hold,
-      // then click. Users need to see WHERE the click landed, not just the result.
-      _positionSpot(row);
-      _positionTip(row, 'right');
-      document.getElementById('tourtip').classList.add('open');
-      row.classList.add('tour-focus');
-      try {
-        await _sleep(700, ctx.signal);
-        if(ctx.signal.aborted) return;
-        row.click();
-      } finally {
-        row.classList.remove('tour-focus');
-      }
-      await _waitFor('#detail .grid', ctx.signal, 2000);
-    },
-    spotlight: '#detail h2',
-    tip: { title:'Click any mon → detailed breakdown', body:'Base stats, usage items, natures, and every registered team running it — one click away.', placement:'right' },
-    autoAdvanceMs: 2600 },
-
-  // Consolidated detail-walk: one step spotlights the whole detail grid and
-  // pulses each sub-card in sequence (stats → speed → items → natures). Beats
-  // four separate steps that felt like drive-by narration.
-  { id:'detail-walk', view:'poke',
-    prereq: async (ctx) => { await _ensureDetailGarchomp(ctx.signal); },
-    setup:  async (ctx) => {
-      const detail = document.querySelector('#detail .grid') || document.getElementById('detail');
-      if(!detail) return;
-      await _tourBringIntoView(detail);
-      _positionSpot(detail);
-      _positionTip(detail, 'right');
-      document.getElementById('tourtip').classList.add('open');
-      const cards = ['detail-stats','detail-speed','detail-items','detail-natures'];
-      const tip = document.getElementById('tttbody');
-      const labels = {
-        'detail-stats':   'Base stats + types — judge bulk, speed tier, offensive presence at a glance.',
-        'detail-speed':   'Speed tier — mons above out-speed at ±0, mons below are slower.',
-        'detail-items':   'Item distribution — usage-weighted across every registered team.',
-        'detail-natures': 'Common natures — which +/– stat splits the meta actually runs.',
-      };
-      for(const key of cards){
-        if(ctx.signal.aborted) return;
-        const el = document.querySelector('[data-tour="'+key+'"]');
-        if(!el) continue;
-        el.classList.add('tour-focus');
-        tip.textContent = labels[key];
-        await _sleep(950, ctx.signal);
-        el.classList.remove('tour-focus');
-      }
-    },
-    spotlight: '#detail .grid, #detail',
-    tip: { title:'Full breakdown — stats, speed, items, natures', body:'Base stats + types — judge bulk, speed tier, offensive presence at a glance.', placement:'right' },
-    autoAdvanceMs: null },
-
-  { id:'teams-with', view:'poke',
-    prereq: async (ctx) => { await _ensureDetailGarchomp(ctx.signal); },
-    setup:  async () => { await _tourBringIntoView(document.querySelector('[data-tour="detail-teams-list"] .tcard')); },
-    spotlight: '[data-tour="detail-teams-list"]',
-    tip: { title:'Every team running this mon', body:'Spread, moves, and item on each build tell you exactly what role the mon plays.', placement:'top' },
-    autoAdvanceMs: 2600 },
-
-  { id:'find-view', view:'find',
+// autoAdvanceMs: if set, auto-advance after N ms (autoplay mode only)
+// Steps live in TOUR_LIB; TOUR_JOURNEYS orders them into the two walkthroughs.
+const TOUR_LIB = {
+  // ── Ladder: team preview → Find Team → Fight ──
+  'ladder-find': { view:'find',
     prereq: async () => {},
     setup:  async () => { await _tourBringIntoView(document.getElementById('findslots')); },
     spotlight: '[data-tour="find-view"]',
-    tip: { title:'Find Team — scout the opponent', body:'Type the 6 mons from team preview. We match them to registered teams and hand you their full setup.', placement:'bottom' },
+    tip: { title:'🎮 Ladder: scout from team preview', body:'Team preview shows their 6 Pokémon. Type them into Find Team — we match them against real tournament teams.', placement:'bottom' },
     autoAdvanceMs: 2600 },
 
-  { id:'fill-find', view:'find',
+  'fill-find': { view:'find',
     prereq: async () => {},
     setup:  async (ctx) => {
-      _tourShowTyping('Simulating an opponent\'s team preview…');
+      _tourShowTyping('Typing an opponent\'s team preview…');
       try {
         // Tip stays anchored above the full find-slots row for the whole step
-        // — the per-slot dropdown appears BELOW each input, so re-anchoring
-        // the tip to the current slot would place it on top of the dropdown.
+        // — the per-slot dropdown appears BELOW each input.
         const wrap = document.getElementById('findslots');
         for(let i=0; i<6; i++){
           if(ctx.signal.aborted) return;
@@ -6553,306 +6460,170 @@ const TOUR_STEPS = [
           if(inp){
             inp.focus(); inp.value = '';
             inp.dispatchEvent(new Event('input', { bubbles:true }));
-            await _sleep(120, ctx.signal);
+            await _sleep(100, ctx.signal);
             for(const ch of TOUR_BIG6[i]){
               if(ctx.signal.aborted) return;
               inp.value += ch;
               inp.dispatchEvent(new Event('input', { bubbles:true }));
-              await _sleep(38, ctx.signal);
+              await _sleep(32, ctx.signal);
             }
-            await _sleep(280, ctx.signal);
+            await _sleep(220, ctx.signal);
             if(ctx.signal.aborted) return;
           }
           const matches = (typeof findMatches === 'function') ? findMatches(TOUR_BIG6[i]) : [];
           if(matches.length) findPicks[i] = matches[0];
           closeFindSlot(i, false);
-          const closedSlot = document.querySelector('#findslots .find-slot[data-slot="'+i+'"]');
-          if(closedSlot){ _positionSpot(closedSlot); if(wrap) _positionTip(wrap, 'top'); }
-          await _sleep(180, ctx.signal);
+          await _sleep(140, ctx.signal);
         }
         if(wrap) _positionSpot(wrap);
       } finally {
         _tourHideTyping();
       }
     },
-    spotlight: '#findslots .find-slot[data-slot="0"], #findslots',
-    tip: { title:'Fill from team preview', body:'Type the 6 mons you saw on the opposing team preview. We\'ll animate a Big 6 example so you can watch the flow.', placement:'top' },
+    spotlight: '#findslots',
+    tip: { title:'Type their 6', body:'Charizard, Garchomp, Floette, Kingambit, Whimsicott, Basculegion — a classic Big 6.', placement:'top' },
     autoAdvanceMs: null },
 
-  { id:'find-results', view:'find',
-    prereq: async (ctx) => {
-      // Idempotent — if the user is here fresh (Back from a later step), make
-      // sure findPicks is populated so #findresults actually has cards to show.
-      if(!(findPicks || []).some(Boolean)){
-        for(let i=0; i<6; i++){
-          const m = (typeof findMatches === 'function') ? findMatches(TOUR_BIG6[i]) : [];
-          if(m.length) findPicks[i] = m[0];
-        }
-      }
-    },
+  'find-results': { view:'find',
+    prereq: async () => { _tourEnsureFindPicks(); },
     setup:  async (ctx) => {
-      // Trigger the search if not auto-run
       try { doFind && doFind(); } catch(e) {}
       await _waitFor('#findresults .tcard', ctx.signal, 2500).catch(()=>{});
       await _tourBringIntoView(document.querySelector('#findresults .tcard'));
     },
     spotlight: '[data-tour="find-results"]',
-    tip: { title:'Matching teams — exact + partial', body:'Green mons matched your input. Perfect matches surface first, near-misses fall below.', placement:'top' },
+    tip: { title:'Real teams running those 6', body:'Exact matches first, near-misses below — with the items, spreads and moves they actually used.', placement:'top' },
     autoAdvanceMs: 2600 },
 
-  // Split into TWO steps so the spotlight lands correctly. Step A highlights
-  // the Fight button (no click); step B clicks it and spotlights the loaded
-  // enemy quick-pick row on the damage calc side.
-  { id:'fight-btn', view:'find',
+  'fight': { view:'find',
     prereq: async (ctx) => {
-      if(!(findPicks || []).some(Boolean)){
-        for(let i=0; i<6; i++){
-          const m = (typeof findMatches === 'function') ? findMatches(TOUR_BIG6[i]) : [];
-          if(m.length) findPicks[i] = m[0];
-        }
-      }
+      _tourEnsureFindPicks();
       try { doFind && doFind(); } catch(e) {}
       await _waitFor('#findresults .tcard', ctx.signal, 2500).catch(()=>{});
     },
     setup:  async (ctx) => {
-      const btn = document.querySelector('#findresults [data-tour="fight-btn"]');
-      if(!btn) return;
-      await _tourBringIntoView(btn);
-      btn.classList.add('tour-focus');
-      _tourCleanup.push(() => btn.classList.remove('tour-focus'));
-    },
-    spotlight: '#findresults [data-tour="fight-btn"]',
-    tip: { title:'⚔ Fight this team', body:'One click loads the whole team as the enemy quick-pick strip in the calc.', placement:'top' },
-    autoAdvanceMs: 2200 },
-
-  { id:'fight-btn-click', view:'find',
-    prereq: async (ctx) => {
-      if(!(findPicks || []).some(Boolean)){
-        for(let i=0; i<6; i++){
-          const m = (typeof findMatches === 'function') ? findMatches(TOUR_BIG6[i]) : [];
-          if(m.length) findPicks[i] = m[0];
-        }
-      }
-      try { doFind && doFind(); } catch(e) {}
-      await _waitFor('#findresults .tcard', ctx.signal, 2500).catch(()=>{});
-    },
-    setup:  async (ctx) => {
-      const btn = document.querySelector('#findresults [data-tour="fight-btn"]');
-      btn?.classList.remove('tour-focus');
-      if(btn){ btn.click(); }
+      await _tourPressBtn(document.querySelector('#findresults [data-tour="fight-btn"]'), ctx, 'Clicking ⚔ Fight');
+      if(ctx.signal.aborted) return;
       await _tourGoToView('dmg');
-      // Signal the view change: pulse the Damage Calc tab briefly so the user
-      // registers where the click transported them before the spotlight moves
-      // to the enemy row.
-      const dmgTab = document.querySelector('.tabs .tab[data-view="dmg"], #bottomnav .bn[data-view="dmg"]');
-      if(dmgTab && !_tourCtx?.fastForward){
-        const spot = document.getElementById('tourspot');
-        const tip = document.getElementById('tourtip');
-        spot.classList.add('warp'); tip.classList.add('warp');
-        _positionSpot(dmgTab);
-        _positionTip(dmgTab, 'bottom');
-        tip.classList.add('open');
-        dmgTab.classList.add('tour-focus');
-        void spot.offsetWidth;
-        requestAnimationFrame(() => { spot.classList.remove('warp'); tip.classList.remove('warp'); });
-        await _sleep(700, ctx.signal);
-        dmgTab.classList.remove('tour-focus');
-      }
       await _waitFor('.dmgslot[data-p="b"] .ftbtn', ctx.signal, 2500).catch(()=>{});
     },
     spotlight: '.dmgslot[data-p="b"] .myrow.ftmyrow, .dmgslot[data-p="b"] .myrow',
-    tip: { title:'Enemy loaded — quick-pick strip', body:'You\'re now on the Damage Calc. All 6 of their mons are one click away as the Enemy side.', placement:'top' },
+    tip: { title:'⚔ Fight → their team is loaded', body:'One click sends that whole team to the Damage Calc. All 6 of their Pokémon are now one tap away on the Enemy side.', placement:'top' },
     autoAdvanceMs: 2600 },
 
-  { id:'myteam-block', view:'dmg',
-    prereq: async () => {},
+  // ── Tournament: open team sheet → borrow spreads ──
+  'ots-open': { view:'dmg',
+    prereq: async () => {
+      document.getElementById('spreadmatch')?.classList.remove('open');
+      fightTeam = null;                 // the sheet, not an archive team, is the enemy
+      enemyTeam = []; enemyTeam.raw = '';
+      renderDmg();
+    },
     setup:  async () => {
-      const d = document.querySelector('details.myteam');
-      if(d) d.open = true;
+      const d = document.querySelector('details.enemyteam'); if(d) d.open = true;
       await _tourBringIntoView(d);
     },
-    spotlight: '[data-tour="myteam-paste"]',
-    tip: { title:'Save your team once', body:'Paste from Showdown, or click 🛠 Build team → for a form. Your team becomes the ally quick-picks in every calc.', placement:'bottom' },
-    autoAdvanceMs: 2800 },
-
-  // Same split for the Build team button — spotlight first, then click and
-  // spotlight the opened overlay.
-  { id:'open-builder-btn', view:'dmg',
-    prereq: async () => {
-      // Make sure the My Team details block is open so #mybuild is visible.
-      const d = document.querySelector('details.myteam');
-      if(d && !d.open) d.open = true;
-    },
-    setup:  async (ctx) => {
-      const btn = document.getElementById('mybuild');
-      if(!btn) return;
-      await _tourBringIntoView(btn);
-      btn.classList.add('tour-focus');
-      _tourCleanup.push(() => btn.classList.remove('tour-focus'));
-    },
-    spotlight: '#mybuild, [data-tour="open-builder"]',
-    tip: { title:'🛠 Build team — the friendlier way', body:'Opens the Team Builder overlay — dropdowns instead of a Showdown export paste.', placement:'top' },
-    autoAdvanceMs: 2000 },
-
-  { id:'open-builder-open', view:'dmg',
-    prereq: async () => {
-      const d = document.querySelector('details.myteam');
-      if(d && !d.open) d.open = true;
-    },
-    setup:  async (ctx) => {
-      const btn = document.getElementById('mybuild');
-      btn?.classList.remove('tour-focus');
-      if(btn) btn.click();
-      await _waitFor('#builderoverlay.open #tb-slots .tb-slot', ctx.signal, 2000).catch(()=>{});
-    },
-    spotlight: '#builderoverlay .tb-header, #builderoverlay .tb-box',
-    tip: { title:'Team Builder overlay', body:'Six slots, dropdowns for every field, live sync back to a Showdown paste. Champions team incoming.', placement:'bottom' },
+    spotlight: 'details.enemyteam',
+    tip: { title:'🏆 Bo3: paste their open team sheet', body:'Open team sheets show species, items, abilities and moves — but no EVs. Paste theirs into Enemy Team.', placement:'bottom' },
     autoAdvanceMs: 2600 },
 
-  { id:'fill-builder', view:'dmg',
-    prereq: async (ctx) => {
-      // Ensure builder overlay is open — the previous step normally opens it,
-      // but Back-navigation to here needs it re-opened.
-      if(!document.querySelector('#builderoverlay.open')){
-        const btn = document.getElementById('mybuild');
-        if(btn){ btn.click(); await _waitFor('#builderoverlay.open #tb-slots .tb-slot', ctx.signal, 2000).catch(()=>{}); }
-      }
+  'ots-paste': { view:'dmg',
+    prereq: async () => {
+      document.getElementById('spreadmatch')?.classList.remove('open');
+      const d = document.querySelector('details.enemyteam'); if(d) d.open = true;
     },
     setup:  async (ctx) => {
-      _tourShowTyping('Filling a sample Champions team…');
-      try {
-        await _tourFillBuilder(TOUR_CHAMPIONS_TEAM, ctx.signal);
-      } finally {
-        _tourHideTyping();
-      }
+      const ta = document.getElementById('enemyta'); if(!ta) return;
+      await _tourBringIntoView(ta);
+      const raw = _tourOtsRaw();
+      if(_tourCtx?.fastForward){ ta.value = raw; return; }
+      _positionSpot(ta); _positionTip(ta, 'bottom');
+      document.getElementById('tourtip').classList.add('open');
+      _tourShowTyping('Pasting a sample team sheet…');
+      try{
+        ta.value = '';
+        for(const line of raw.split('\n')){
+          if(ctx.signal.aborted) return;
+          ta.value += (ta.value ? '\n' : '') + line;
+          ta.scrollTop = ta.scrollHeight;
+          await _sleep(55, ctx.signal);
+        }
+      } finally { _tourHideTyping(); }
     },
-    spotlight: '#builderoverlay .tb-box, #builderoverlay',
-    tip: { title:'Auto-filling a sample Champions team', body:'Staraptor → Sableye → Milotic → Hydreigon → Raichu → Sneasler. Every field on every slot — mon, item, ability, nature, EVs, and moves — fills automatically.', placement:'right' },
-    autoAdvanceMs: null },
-
-  { id:'save-builder', view:'dmg',
-    prereq: async (ctx) => {
-      // Re-open builder if it got closed. Unconditionally re-fill — the
-      // `anyNamed` heuristic couldn't distinguish "our Champions team is
-      // present" from "a stale partial user team is present"; unconditional
-      // fill wipes any staleness and guarantees the audit passes.
-      if(!document.querySelector('#builderoverlay.open')){
-        const btn = document.getElementById('mybuild');
-        if(btn){ btn.click(); await _waitFor('#builderoverlay.open #tb-slots .tb-slot', ctx.signal, 2000).catch(()=>{}); }
-      }
-      // Only re-fill if the state isn't already the Champions team — check for
-      // Sneasler in slot 5 as a signature. Avoids wiping mid-run when the
-      // overlay is intact.
-      const looksChampions = tbSlots?.[5]?.name === 'Sneasler'
-                          && tbSlots?.[0]?.name === 'Staraptor';
-      if(!looksChampions){
-        await _tourFillBuilder(TOUR_CHAMPIONS_TEAM, ctx.signal);
-      }
-    },
-    setup:  async (ctx) => {
-      const btn = document.querySelector('[data-tour="tb-save"]');
-      if(!btn) return;
-      await _tourBringIntoView(btn);
-      await _sleep(500, ctx.signal);
-      if(ctx.signal.aborted) return;
-      btn.click();
-      // If the audit modal opens (defensive — should not happen post-fix), the
-      // team is filled correctly so "Save anyway" (_tbConfirmSave) is the right
-      // path. Silent _tbCancelSave would drop the team on the floor and leave
-      // .myrow empty for ally-pick.
-      const audit = document.getElementById('tbaudit');
-      if(audit?.classList.contains('open')){
-        _tbConfirmSave();
-      }
-      await _waitFor('.myrow .mybtn', ctx.signal, 1500).catch(()=>{});
-    },
-    spotlight: '[data-tour="tb-save"], .myrow',
-    tip: { title:'Saved — becomes your ally quick-picks', body:'Every calc can now load one of your mons on the ally side with a single click.', placement:'top' },
+    spotlight: '#enemyta',
+    tip: { title:'Their sheet — no spreads', body:'Six Pokémon with items, abilities and moves. Without EVs, damage numbers would be guesses…', placement:'bottom' },
     autoAdvanceMs: 2400 },
 
-  { id:'ally-pick', view:'dmg',
-    prereq: async (ctx) => {
-      const ov = document.querySelector('#builderoverlay.open');
-      if(ov){ const cx = document.querySelector('#builderoverlay [data-tb-close], #builderoverlay .tb-x'); cx && cx.click(); }
-    },
-    setup:  async (ctx) => {
-      // Find the Sneasler button in the ally quick-pick row (data-i=5 from
-      // Champions team ordering — Sneasler is the 6th slot, index 5).
-      const btn = [...document.querySelectorAll('.dmgslot[data-p="a"] .mybtn[data-i]')]
-        .find(b => /sneasler/i.test(b.textContent)) || document.querySelector('.dmgslot[data-p="a"] .mybtn[data-i="5"]');
-      if(!btn) return;
-      await _tourBringIntoView(btn);
-      btn.classList.add('tour-focus');
-      try {
-        await _sleep(900, ctx.signal);
-        if(ctx.signal.aborted) return;
-        btn.click();
-      } finally {
-        btn.classList.remove('tour-focus');
-      }
-    },
-    spotlight: '.dmgslot[data-p="a"] .myrow',
-    tip: { title:'Ally: Sneasler', body:'Click any of your ally quick-picks to load that mon as the attacker.', placement:'right' },
-    autoAdvanceMs: 2200 },
-
-  { id:'enemy-pick', view:'dmg',
+  'ots-match': { view:'dmg',
     prereq: async () => {},
     setup:  async (ctx) => {
-      // Kingambit from the Big-6 fight team — data-fti=3 (0-indexed 4th slot).
-      const btn = [...document.querySelectorAll('.dmgslot[data-p="b"] .ftbtn[data-fti]')]
-        .find(b => /kingambit/i.test(b.textContent)) || document.querySelector('.dmgslot[data-p="b"] .ftbtn[data-fti="3"]');
-      if(!btn) return;
-      await _tourBringIntoView(btn);
-      btn.classList.add('tour-focus');
-      try {
-        await _sleep(900, ctx.signal);
-        if(ctx.signal.aborted) return;
-        btn.click();
-        await _waitFor('#dmgresults .moverow', ctx.signal, 2000).catch(()=>{});
-      } finally {
-        btn.classList.remove('tour-focus');
-      }
+      await _tourPressBtn(document.getElementById('enemysave'), ctx);
+      if(ctx.signal.aborted) return;
+      await _tourOtsSave(ctx.signal);   // no-op if the click already opened it
+    },
+    spotlight: '#spreadmatch .sm-team',
+    tip: { title:'…so we find teams with the same 6', body:'Archive teams running these exact six Pokémon, best match first. Their EV spreads are the real thing — not a guess.', placement:'top' },
+    autoAdvanceMs: 3000 },
+
+  'ots-pick': { view:'dmg',
+    prereq: async (ctx) => { await _tourOtsSave(ctx.signal); },
+    setup:  async (ctx) => {
+      await _tourPressBtn(document.querySelector('#spreadmatch .sm-use'), ctx);
+      await _waitFor('.dmgslot[data-p="b"] .etbtn', ctx.signal, 2000).catch(()=>{});
+    },
+    spotlight: '.dmgslot[data-p="b"] .myrow.ftmyrow, .dmgslot[data-p="b"] .myrow',
+    tip: { title:'Spreads filled in', body:'Their items, abilities and moves stay exactly as on the sheet — only EVs and natures are copied. The team is now one tap away on the Enemy side.', placement:'top' },
+    autoAdvanceMs: 2600 },
+
+  // ── Shared tail: my team → pick a pair → read the calc ──
+  'myteam': { view:'dmg',
+    prereq: async () => { document.getElementById('spreadmatch')?.classList.remove('open'); _tourPresetMyTeam(); },
+    setup:  async () => { await _tourBringIntoView(document.querySelector('.dmgslot[data-p="a"] .myrow')); },
+    spotlight: '.dmgslot[data-p="a"] .myrow',
+    tip: { title:'Your team — save it once', body:'Paste your Showdown export or use 🛠 Build team under My Team. It stays saved in this browser. (Sample team for this demo — yours comes back when the tour ends.)', placement:'bottom' },
+    autoAdvanceMs: 3000 },
+
+  'pick-pair': { view:'dmg',
+    prereq: async () => { _tourPresetMyTeam(); },
+    setup:  async (ctx) => {
+      const ally = [...document.querySelectorAll('.dmgslot[data-p="a"] .mybtn[data-i]')]
+        .find(b => /sneasler/i.test(b.textContent)) || document.querySelector('.dmgslot[data-p="a"] .mybtn[data-i]');
+      await _tourPressBtn(ally, ctx, 'Picking ' + (ally?.textContent.trim() || 'your Pokémon'));
+      if(ctx.signal.aborted) return;
+      const foe = [...document.querySelectorAll('.dmgslot[data-p="b"] .ftbtn, .dmgslot[data-p="b"] .etbtn')]
+        .find(b => /kingambit/i.test(b.textContent)) || document.querySelector('.dmgslot[data-p="b"] .ftbtn, .dmgslot[data-p="b"] .etbtn');
+      await _tourPressBtn(foe, ctx, 'Picking ' + (foe?.textContent.trim() || 'their Pokémon'));
+      await _waitFor('#dmgresults .moverow', ctx.signal, 2000).catch(()=>{});
     },
     spotlight: '.dmgslot[data-p="b"] .myrow',
-    tip: { title:'Enemy: Kingambit', body:'And any of the loaded opponents on the enemy side. Calc updates instantly.', placement:'left' },
-    autoAdvanceMs: 2200 },
+    tip: { title:'Tap yours, tap theirs', body:'Pick one of your Pokémon and one of theirs — the calc runs both directions instantly.', placement:'top' },
+    autoAdvanceMs: 2400 },
 
-  { id:'matchup', view:'dmg',
+  'matchup': { view:'dmg',
     prereq: async () => {},
     setup:  async (ctx) => {
-      // Find Close Combat in Sneasler's move list and click it so its detail
-      // (Showdown-style summary + KO chip) is the one being displayed.
-      const cc = [...document.querySelectorAll('#dmgresults .rescol[data-side="A"] .moverow')]
-        .find(r => /close combat/i.test(r.textContent));
-      if(cc) { cc.click(); await _sleep(200, ctx.signal); }
-      // Bring the selected row into view — spotlight target below is the row
-      // itself (not the whole results box), so the tooltip can sit under it
-      // without covering the KO chip.
-      const sel = document.querySelector('#dmgresults .rescol[data-side="A"] .moverow.sel')
-               || document.querySelector('#dmgresults .rescol[data-side="A"] .moverow');
+      const rows = [...document.querySelectorAll('#dmgresults .rescol[data-side="A"] .moverow')];
+      const cc = rows.find(r => /close combat/i.test(r.textContent));
+      if(cc){ cc.click(); await _sleep(200, ctx.signal); }
+      const sel = document.querySelector('#dmgresults .rescol[data-side="A"] .moverow.sel') || rows[0];
       await _tourBringIntoView(sel || document.getElementById('dmgresults'));
     },
     spotlight: '#dmgresults .rescol[data-side="A"] .moverow.sel, #dmgresults .rescol[data-side="A"] .moverow',
-    tip: { title:'Sneasler → Close Combat → Kingambit', body:'4× SE Fighting on Dark/Steel + Unburden speed = guaranteed OHKO. Supreme Overlord doesn\'t save it.', placement:'bottom' },
+    tip: { title:'Damage, against their real spread', body:'Every move\'s damage range and KO chance, both ways. Toggle weather, screens, boosts or Mega in one click and it re-calcs.', placement:'bottom' },
     autoAdvanceMs: 4000 },
-
-  { id:'teams-repo', view:'team',
-    prereq: async () => {},
-    setup:  async () => { await _tourBringIntoView(document.querySelector('#teampad .tcard')); },
-    spotlight: '[data-tour="teams-view"]',
-    tip: { title:'Teams — the full registered archive', body:'Search by player ("Wolfey"), event, or Pokémon. Research mode — for a live matchup, use Find Team → ⚔ Fight.', placement:'top' },
-    autoAdvanceMs: 3000 },
-
-  // No `view` — help pill lives in the header on every desktop view, so
-  // switching to Pokémon just to spotlight it made the tab flash for no reason.
-  { id:'help',
-    prereq: async () => {},
-    setup:  async () => {},
-    spotlight: '[data-tour="help-pill"], #helppill',
-    tip: { title:'Everything else lives here', body:'Hotkeys (press ?) and the full Guide live behind this pill. Go cook.', placement:'bottom-left' },
-    skipIf: () => matchMedia('(max-width:640px)').matches,
-    autoAdvanceMs: null },
-];
+};
+const _tourDone = (other) => ({
+  spotlight: () => matchMedia('(max-width:640px)').matches ? null : '#helppill',
+  tip: { title:'That\'s the loop 🎯', body:`Replay this or try the ${other} walkthrough any time from the ? help menu. Go cook.`, placement:'bottom-left' },
+  autoAdvanceMs: null });
+const TOUR_JOURNEYS = {
+  ladder: ['ladder-find','fill-find','find-results','fight','myteam','pick-pair','matchup']
+    .map(id => ({id, ...TOUR_LIB[id]})).concat({id:'done', ..._tourDone('Tournament')}),
+  ots:    ['ots-open','ots-paste','ots-match','ots-pick','myteam','pick-pair','matchup']
+    .map(id => ({id, ...TOUR_LIB[id]})).concat({id:'done', ..._tourDone('Ladder')}),
+};
+let TOUR_STEPS = TOUR_JOURNEYS.ladder;
+let _tourJourney = 'ladder';
 
 // ── Orchestrator ───────────────────────────────────────────────────────────
 let _tourStep = -1;
@@ -7040,7 +6811,8 @@ async function _runStep(i){
   tip.classList.remove('open');
   document.getElementById('tttitle').textContent = step.tip.title;
   document.getElementById('tttbody').textContent = step.tip.body;
-  document.getElementById('tttcount').textContent = (i+1) + ' / ' + TOUR_STEPS.length;
+  document.getElementById('tttcount').textContent = 'Step ' + (i+1) + ' of ' + TOUR_STEPS.length;
+  try{ tcount && tcount('tour/'+_tourJourney+'/step-'+(i+1), 'tour '+_tourJourney+': '+step.id); }catch(e){}
   document.getElementById('ttprev').disabled = (i === 0);
   const isLast = (i === TOUR_STEPS.length - 1);
   const nextBtn = document.getElementById('ttnext');
@@ -7071,11 +6843,10 @@ async function _runStep(i){
           _positionSpot(tabEl);
           _positionTip(tabEl, 'bottom');
           tip.classList.add('open');
-          tabEl.classList.add('tour-focus');
           void spot.offsetWidth;
           requestAnimationFrame(() => { spot.classList.remove('warp'); tip.classList.remove('warp'); });
-          await _sleep(650, ctx.signal);
-          tabEl.classList.remove('tour-focus');
+          await _tourClickCue(tabEl, ctx.signal, 'Opening ' + tabEl.textContent.trim().replace(/\s+/g,' '));
+          await _sleep(250, ctx.signal);
         }
       }
       await _tourGoToView(step.view);
@@ -7125,6 +6896,10 @@ async function _runStep(i){
 }
 
 function _endTour(reason){
+  // Drop-off telemetry: which step people leave on (or that they finished).
+  try{ if(_tourStep >= 0) tcount && tcount('tour/'+_tourJourney+'/'+(reason==='completed'?'done':'exit-'+(_tourStep+1)),
+    'tour '+_tourJourney+': '+reason); }catch(e){}
+  document.getElementById('spreadmatch')?.classList.remove('open');
   document.getElementById('tourspot').classList.remove('open');
   document.getElementById('tourtip').classList.remove('open');
   _tourHideTyping();
@@ -7135,6 +6910,8 @@ function _endTour(reason){
   _tourStep = -1;
   // Belt-and-braces DOM sweep for any step that forgot to register cleanup.
   document.querySelectorAll('.tour-focus').forEach(el => el.classList.remove('tour-focus'));
+  document.querySelectorAll('.tour-cue').forEach(el => el.remove());
+  document.querySelectorAll('.tour-pressing').forEach(el => el.classList.remove('tour-pressing'));
   document.querySelectorAll('.tt-saved-chip').forEach(el => el.remove());
   document.body.classList.remove('tour-active');
   document.getElementById('builderoverlay')?.classList.remove('tour-lock');
@@ -7148,9 +6925,17 @@ function _endTour(reason){
       else localStorage.setItem('vgc_myteam_raw', backup);
       try{ myTeam = parseShowdown(backup) || []; if(myTeam) myTeam.raw = backup; }catch(_){}
       const ta = document.getElementById('myta'); if(ta) ta.value = backup;
-      try{ renderDmg && renderDmg(); }catch(_){}
       localStorage.removeItem('vgc_myteam_raw.pretour');
     }
+    // Same for the enemy team (the Tournament journey saves a sample sheet).
+    const eb = localStorage.getItem('vgc_enemyteam_raw.pretour');
+    if(eb !== null){
+      if(eb === '') localStorage.removeItem('vgc_enemyteam_raw');
+      else localStorage.setItem('vgc_enemyteam_raw', eb);
+      try{ enemyTeam = eb ? (parseShowdown(eb) || []) : []; enemyTeam.raw = eb; }catch(_){}
+      localStorage.removeItem('vgc_enemyteam_raw.pretour');
+    }
+    if(view === 'dmg'){ try{ renderDmg && renderDmg(); }catch(_){} }
   }catch(e){}
   // Run cleanup handlers (restore <details> open state etc.)
   for(const fn of _tourCleanup){ try{ fn(); }catch(e){} }
@@ -7180,14 +6965,19 @@ function _endTour(reason){
   _tourOpener = null;
 }
 
-function startGuidedTour(startAt=0, opener=null){
+function startGuidedTour(journey='ladder', opener=null){
+  const startAt = 0;
+  _tourJourney = TOUR_JOURNEYS[journey] ? journey : 'ladder';
+  TOUR_STEPS = TOUR_JOURNEYS[_tourJourney];
   _tourOpener = opener || (document.activeElement !== document.body ? document.activeElement : null);
-  // Backup the user's saved team so the builder-demo Save doesn't permanently
-  // overwrite it. Restored on tour end (all reasons).
+  // Back up the user's saved teams so the demo's sample teams don't
+  // permanently overwrite them. Restored on tour end (all reasons).
   try{
-    if(localStorage.getItem('vgc_myteam_raw.pretour') === null){
-      const cur = localStorage.getItem('vgc_myteam_raw');
-      localStorage.setItem('vgc_myteam_raw.pretour', cur ?? '');
+    for(const k of ['vgc_myteam_raw','vgc_enemyteam_raw']){
+      if(localStorage.getItem(k+'.pretour') === null){
+        const cur = localStorage.getItem(k);
+        localStorage.setItem(k+'.pretour', cur ?? '');
+      }
     }
   }catch(e){}
   try{
@@ -7201,9 +6991,10 @@ function startGuidedTour(startAt=0, opener=null){
   _setBackgroundInert(true);
   _tourAttachListeners();
   _runStep(startAt);
-  try{ tcount && tcount('help/tour-start','help: tour start'); }catch(e){}
+  try{ tcount && tcount('help/tour-start','help: tour start '+_tourJourney); }catch(e){}
 }
-function startTour(startAt=0, opener=null){ return startGuidedTour(startAt, opener); }
+// Every "take the tour" entry point opens the journey chooser first.
+function startTour(_unused, opener=null){ _showSplash(opener); }
 
 function _abortTour(){ _endTour('closed'); }
 
@@ -7292,21 +7083,21 @@ document.getElementById('ttauto').addEventListener('click', () => {
 _tourSyncAutoBtn();
 
 // Splash modal — pre-tour intro
-function _showSplash(){
-  _splashPrevFocus = document.activeElement;
+function _showSplash(opener){
+  _splashPrevFocus = opener || document.activeElement;
   document.getElementById('toursplash').classList.add('open');
   _setBackgroundInert(true);
-  document.getElementById('tourstartbtn')?.focus({preventScroll: true});
+  document.querySelector('#toursplash .ts-path')?.focus({preventScroll: true});
 }
 function _closeSplash(){
   document.getElementById('toursplash').classList.remove('open');
-  if(document.getElementById('tourskip')?.checked){
-    try{
-      const st = JSON.parse(localStorage.getItem(TOUR_KEY) || '{}');
-      st.dismissed = true;
-      localStorage.setItem(TOUR_KEY, JSON.stringify(st));
-    }catch(e){}
-  }
+  // Any dismissal counts — the auto-splash shows once per browser (it's
+  // re-openable from the ? menu / landing button).
+  try{
+    const st = JSON.parse(localStorage.getItem(TOUR_KEY) || '{}');
+    st.dismissed = true;
+    localStorage.setItem(TOUR_KEY, JSON.stringify(st));
+  }catch(e){}
   // Only lift inert if the tour didn't take over.
   if(_tourStep < 0) _setBackgroundInert(false);
   _splashPrevFocus?.focus?.({preventScroll: true});
@@ -7316,12 +7107,12 @@ document.getElementById('tourskipbtn').addEventListener('click', () => {
   _closeSplash();
   try{ tcount && tcount('help/tour-skip','help: tour skip'); }catch(e){}
 });
-document.getElementById('tourstartbtn').addEventListener('click', (e) => {
+document.querySelectorAll('#toursplash .ts-path').forEach(btn => btn.addEventListener('click', () => {
   const opener = _splashPrevFocus;
   _splashPrevFocus = null;  // don't restore to opener — tour will own focus
   document.getElementById('toursplash').classList.remove('open');
-  startGuidedTour(0, opener);
-});
+  startGuidedTour(btn.dataset.journey, opener);
+}));
 
 // Guide modal
 function openGuide(){
@@ -7377,7 +7168,7 @@ if(_helpPill){
     const kind = btn.dataset.help;
     // Close menu AFTER capturing opener (so restore has a valid target).
     _helpMenu.classList.remove('open'); _helpPill.classList.remove('open'); _syncHelpAria();
-    if(kind === 'tour')    startGuidedTour(0, btn);
+    if(kind === 'tour')    startTour(0, btn);
     if(kind === 'hotkeys') document.getElementById('helpoverlay').style.display = 'flex';
     if(kind === 'guide')   openGuide();
     if(kind === 'about')   document.getElementById('aboutoverlay')?.classList.add('open');
@@ -7415,17 +7206,14 @@ document.addEventListener('keydown', (e) => {
 // in _endTour (see _tourAttachListeners / _tourReposeSchedule above) — so no
 // dangling always-live capture-scroll listener on the page.
 
-// First-visit auto-splash — suppressed for:
-//  · returning visitors who dismissed or completed the tour
-//  · deep-links (any hash/search — respecting user's jump intent)
-//  · messaging-app referrers (they already know what they clicked)
+// First-visit auto-splash — shown to every first-time visitor, including
+// deep-links (#/dmg, #/team/<id>…) and messaging-app referrers: most people
+// arrive via a shared # link, and suppressing those hid the tour from nearly
+// everyone. Only returning visitors who dismissed/completed it are skipped.
 (function(){
   try{
     const st = JSON.parse(localStorage.getItem(TOUR_KEY) || '{}');
     if(st.dismissed || st.lastCompletedAt) return;
-    if(location.hash.length > 1 || location.search.length > 1) return;
-    const ref = document.referrer || '';
-    if(ref && MSG_HOSTS.some(h => ref.includes(h))) return;
     // let the page settle first — and wait for the What's New poster (defined
     // later in the file, hence the 0ms tick) so the two modals never stack.
     setTimeout(()=>(window._btWhatsNew||Promise.resolve()).then(()=>setTimeout(_showSplash, 600)), 0);
