@@ -262,60 +262,122 @@
   .cell{cursor:default;font-variant-numeric:tabular-nums;text-align:center;font-weight:600}
   .ko{outline:2px solid var(--bad)}
   .small{font-size:11px;color:var(--dim)}
-  /* Calc top: Ally 40% · Field 20% · Enemy 40%. The field column sticks
-     under the header while you scroll the slots. <1100px: Ally | Enemy with
-     the field bar as a full-width row below; phones: one column. */
-  .dmgtop{display:grid;grid-template-columns:minmax(0,2fr) minmax(190px,1fr) minmax(0,2fr);gap:12px;margin-bottom:12px;align-items:start}
-  .dmgtop > .fieldbar{margin:0;position:sticky;top:58px;padding:12px}
-  .dmgtop .fieldbar-inner{max-width:none}
-  .dmgtop .fline{flex-direction:column;align-items:stretch;gap:6px;margin:0 0 12px}
-  .dmgtop .fline:last-child{margin-bottom:0}
-  .dmgtop .flbl{text-align:left;min-width:0}
-  .dmgtop .fline .btnrow{display:grid;grid-template-columns:1fr 1fr;gap:4px}
-  .dmgtop .fline .btnrow .optbtn{padding:6px 4px;font-size:10.5px}
-  .dmgtop .rare-fields{grid-column:1/-1}
-  .dmgtop .rare-fields[open] .rare-row{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:4px 0 0}
-  .dmgtop .rare-fields summary{display:block;text-align:center}
+  /* Calc top: Ally 40% · Field 20% · Enemy 40%. The middle column (.dmgmid)
+     holds the weather/terrain/field bar and sticks under the header while you
+     scroll the slots; results render full-width below (#dmgresults). <1100px:
+     Ally | Enemy with the field bar as a full-width row below; phones: one column. */
+  .dmgtop{display:grid;grid-template-columns:minmax(0,2fr) minmax(190px,1fr) minmax(0,2fr);gap:12px;margin-bottom:12px;align-items:start;
+    grid-template-areas:"sa mid sb"}
+  /* Team cards stay a 50/50 row above the grid (.teamsrow) — a 40/gap/40
+     version was tried and the empty middle gap was rejected. */
+  .dmgtop > .dmgslot[data-p="a"]{grid-area:sa}
+  .dmgtop > .dmgslot[data-p="b"]{grid-area:sb}
+  .dmgtop > .dmgmid{grid-area:mid}
+  .dmgmid{position:sticky;top:0;min-width:0}   /* sticky inside #dmgpad (the calc's own scroller, offsets start inside its padding), not the window */
+  .dmgmid > .fieldbar{margin:0;padding:12px}
+  .dmgmid .fieldbar-inner{max-width:none}
+  .dmgmid .fline{flex-direction:column;align-items:stretch;gap:6px;margin:0 0 12px}
+  .dmgmid .fline:last-child{margin-bottom:0}
+  .dmgmid .flbl{text-align:left;min-width:0}
+  .dmgmid .fline .btnrow{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+  .dmgmid .fline .btnrow .optbtn{padding:6px 4px;font-size:10.5px}
+  .dmgmid .rare-fields{grid-column:1/-1}
+  .dmgmid .rare-fields[open] .rare-row{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:4px 0 0}
+  .dmgmid .rare-fields summary{display:block;text-align:center}
   @media (max-width:1100px){
-    .dmgtop{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
-    .dmgtop > .fieldbar{grid-column:1/-1;order:3;position:static}
-    .dmgtop .fieldbar-inner{max-width:920px}
-    .dmgtop .fline{flex-direction:row;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px 10px;margin:5px 0}
-    .dmgtop .flbl{text-align:right;min-width:60px}
-    .dmgtop .fline .btnrow{display:flex;flex-wrap:wrap;justify-content:center}
-    .dmgtop .fline .btnrow .optbtn{padding:3px 9px;font-size:10px}
-    .dmgtop .rare-fields{grid-column:auto}
-    .dmgtop .rare-fields[open] .rare-row{display:inline-flex;margin-left:4px}
-    .dmgtop .rare-fields summary{display:inline-block}
+    .dmgtop{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"sa sb" "mid mid"}
+    .dmgmid{position:static}
+    .dmgmid .fieldbar-inner{max-width:920px}
+    .dmgmid .fline{flex-direction:row;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px 10px;margin:5px 0}
+    .dmgmid .flbl{text-align:right;min-width:60px}
+    .dmgmid .fline .btnrow{display:flex;flex-wrap:wrap;justify-content:center}
+    .dmgmid .fline .btnrow .optbtn{padding:3px 9px;font-size:10px}
+    .dmgmid .rare-fields{grid-column:auto}
+    .dmgmid .rare-fields[open] .rare-row{display:inline-flex;margin-left:4px}
+    .dmgmid .rare-fields summary{display:inline-block}
   }
-  /* Slot identity: name + set on the left half, big sprite on the right. */
-  .slotid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:stretch}
-  .slotid-in{display:flex;flex-direction:column;gap:8px;justify-content:center;min-width:0}
-  .slotid-in input{width:100%}
-  .slotid-art{display:flex;align-items:center;justify-content:center;min-height:92px;border-radius:10px;
+  @media (max-width:640px){
+    .dmgtop{grid-template-columns:minmax(0,1fr);grid-template-areas:"sa" "sb" "mid"}
+  }
+  /* Slot identity: [name | set] over [item | ability | nature], with the
+     sprite filling a fixed square on the right across both rows. */
+  .slotid{display:grid;grid-template-columns:minmax(0,1fr) 104px;grid-template-areas:"top art" "fld art";gap:8px 10px;align-items:stretch;margin-bottom:6px}
+  .slotid-row{grid-area:top;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:6px;min-width:0}
+  .slotid-row input{width:100%;min-width:0}
+  .slotid > .fld3{grid-area:fld;margin:0}
+  .slotid-art{grid-area:art;position:relative;display:flex;align-items:center;justify-content:center;border-radius:10px;
     border:1px solid var(--line);background:radial-gradient(ellipse at 50% 70%,rgba(255,255,255,.06),transparent 70%)}
   .dmgslot[data-p="a"] .slotid-art{background:radial-gradient(ellipse at 50% 70%,var(--atk-bg),transparent 75%)}
   .dmgslot[data-p="b"] .slotid-art{background:radial-gradient(ellipse at 50% 70%,var(--def-bg),transparent 75%)}
-  .slotid-art .psprite{width:96px;height:96px;image-rendering:pixelated}
+  .slotid-art .psprite{width:100px;height:100px;image-rendering:pixelated}
+  /* Held-item badge, top-left of the sprite square. */
+  .slotid-item{position:absolute;z-index:1;top:5px;left:5px;width:30px;height:30px;display:flex;align-items:center;justify-content:center;
+    background:rgba(0,0,0,.45);border:1px solid var(--line);border-radius:7px;color:var(--accent2);font-size:13px;pointer-events:auto}
+  .slotid-item img{width:26px;height:26px;image-rendering:pixelated}
+  @media (max-width:640px){
+    .slotid{grid-template-columns:minmax(0,1fr) 84px;grid-template-areas:"top art" "fld fld"}
+    .slotid-row{grid-template-columns:minmax(0,1fr)}
+    .slotid-art{min-height:84px}
+    .slotid-art .psprite{width:80px;height:80px}
+  }
   /* Stat table at 40% width (desktop only — phones keep their own rules):
-     label+value on one line, narrower SP column, boost chips flex to fill. */
+     label+value on one line; the boost column is a fixed, compact width
+     (13 chips ≈ 20px each, ≈18px under 1400px, ≈16px under 1300px) and the SP column (slider + number) takes the rest,
+     so the slider gets the room instead of oversized -6…+6 buttons. */
   @media (min-width:641px){
     .dmgslot .statedit{table-layout:fixed}
-    .dmgslot .statedit colgroup col.statcol{width:92px}
-    .dmgslot .statedit colgroup col.spcol{width:128px}
-    .dmgslot .statedit .sk{white-space:nowrap;width:auto}
+    .dmgslot .statedit colgroup col.statcol{width:120px}
+    .dmgslot .statedit colgroup col.spcol{width:auto}
+    .dmgslot .statedit colgroup col:last-child{width:284px}
+    /* Boosted values ("150 (75) +2", Speed with ×2/×1.5 chips) wrap inside
+       the cell instead of spilling over the SP slider. */
+    .dmgslot .statedit .sk{white-space:normal;width:auto;overflow:hidden;overflow-wrap:anywhere;line-height:1.25}
+    .dmgslot .statedit .finv .finbase,.dmgslot .statedit .finv .bsign,.dmgslot .statedit .finv .scarfx{white-space:nowrap}
     .dmgslot .statedit .spc{min-width:0}
     .dmgslot .statedit .spslider{min-width:40px}
     .dmgslot .statedit .stagerow{justify-content:stretch}
-    .dmgslot .statedit .stagec{flex:1 1 0;min-width:0;height:22px;padding:0}
+    .dmgslot .statedit .stagec{flex:1 1 0;min-width:0;height:24px;padding:0;font-size:11px}
   }
   @media (max-width:1400px) and (min-width:641px){
-    .dmgslot .statedit colgroup col.statcol{width:80px}
-    .dmgslot .statedit colgroup col.spcol{width:104px}
+    .dmgslot .statedit colgroup col.statcol{width:76px}
+    .dmgslot .statedit colgroup col:last-child{width:250px}
     .dmgslot .statedit .stagerow{gap:1px}
     .dmgslot .statedit .stagec{font-size:10px}
   }
+  @media (max-width:1300px) and (min-width:1101px){
+    .dmgslot .statedit colgroup col:last-child{width:226px}
+  }
+  @media (max-width:1100px) and (min-width:641px){
+    .dmgslot .statedit colgroup col:last-child{width:48%}
+  }
   .movegrid > input{min-width:0;width:100%}
+  /* Status + Battle effects buttons: bigger, more legible than the 10px global .optbtn. */
+  .dmgslot .slotbtns{gap:5px}
+  .dmgslot .slotbtns .optbtn{font-size:12.5px;padding:5px 11px;letter-spacing:.05em;border-radius:5px}
+  .dmgslot .slotbody .seclabel{font-size:11.5px}
+  /* Damage results: larger type than the compact 10-12px base (scoped to
+     #dmgresults so the ID wins over the older .moverow/.detail rules). */
+  #dmgresults .rescol .restitle{font-size:12.5px;padding:10px 16px}
+  #dmgresults .restitle-hp{font-size:11.5px}
+  #dmgresults .moverow{font-size:14px;padding:10px 16px;gap:10px}
+  #dmgresults .moverow .mvname{font-size:14.5px;min-width:130px}
+  #dmgresults .moverow .mvmeta{font-size:12px;gap:6px}
+  #dmgresults .mv.typeonly{font-size:10.5px;padding:2px 6px;min-width:48px}
+  #dmgresults .rpct{font-size:14px}
+  #dmgresults .kochip{font-size:11.5px;padding:2px 8px}
+  #dmgresults .effchip{font-size:11.5px;padding:1px 6px}
+  #dmgresults .survive{font-size:12.5px}
+  #dmgresults .mvuse{font-size:11px;padding:2px 9px}
+  #dmgresults .detail{font-size:14px;padding:12px 16px}
+  #dmgresults .detail .small{font-size:12.5px}
+  #dmgresults .calcline{font-size:12.5px}
+  #dmgresults .calcline-copy{font-size:11px;padding:3px 10px}
+  @media (max-width:640px){
+    #dmgresults .moverow{padding:9px 12px;gap:8px}
+    #dmgresults .moverow .mvname{min-width:0}
+    #dmgresults .detail{padding:10px 12px}
+  }
+  @media (max-width:640px){ .dmgslot .slotbtns{gap:4px} .dmgslot .slotbtns .optbtn{padding:5px 8px;font-size:12px} }
   .setopt{display:flex;flex-direction:column;gap:2px;line-height:1.35;white-space:normal}
   .setopt-t{font-weight:600;font-size:12.5px;color:var(--foreground)}
   .setopt.top .setopt-t{color:var(--good)}
@@ -3520,15 +3582,15 @@ function slotHTML(p,title){
     }
     return '';
   })()}
-  <div class="slotid"><div class="slotid-in">
+  <div class="slotid"><div class="slotid-row">
     <input id="${p}_search" class="slot-name" placeholder="search any Pokémon…" list="formelist" autocomplete="off" onfocus="setTimeout(()=>this.select(),0)">
     <input id="${p}_set" placeholder="— pick a Pokémon first —" autocomplete="off" onfocus="setTimeout(()=>this.select(),0)">
-  </div><div class="slotid-art" id="${p}_art" aria-hidden="true"></div></div>
+  </div><div class="slotid-art" id="${p}_art" aria-hidden="true"></div>
   <div class="fld3">
     <input id="${p}_item" list="itemlist" placeholder="Item" autocomplete="off" onfocus="setTimeout(()=>this.select(),0)">
     <input id="${p}_ability" list="abilitylist" placeholder="Ability" autocomplete="off" onfocus="setTimeout(()=>this.select(),0)">
     <input id="${p}_nature" title="Nature shapes which stat is +10%/-10%" autocomplete="off" onfocus="setTimeout(()=>this.select(),0)">
-  </div>
+  </div></div>
   <div class="seclabel">Stat points <span class="sp-total" id="${p}_sptot">0 / 66</span></div>
   <div class="spreadnote" id="${p}_spreadnote" hidden></div>
   <table class="statedit"><colgroup><col class="statcol"><col class="spcol"><col></colgroup><thead><tr><th></th><th>SP</th><th>Boost</th></tr></thead><tbody>
@@ -3588,9 +3650,9 @@ function slotHTML(p,title){
     <input id="${p}_hpv" type="number" min="0" class="hpv" inputmode="numeric" placeholder="HP" title="Type the exact current HP (auto-converts to %)">
   </div>
   <div class="seclabel">Status</div>
-  <div class="btnrow">${STATUSES.map(([k,lab])=>`<button class="optbtn" data-grp="${p}_st" data-v="${k}">${lab}</button>`).join('')}</div>
+  <div class="btnrow slotbtns">${STATUSES.map(([k,lab])=>`<button class="optbtn" data-grp="${p}_st" data-v="${k}">${lab}</button>`).join('')}</div>
   <div class="seclabel">Battle effects (${tag})</div>
-  <div class="btnrow">${SIDE_FX.map(([k,lab,tip])=>`<button class="optbtn fx ${k==='crit'?'critbtn':''}" data-grp="${p}_fx" data-v="${k}" title="${esc(tip)}">${lab}</button>`).join('')}</div>
+  <div class="btnrow slotbtns">${SIDE_FX.map(([k,lab,tip])=>`<button class="optbtn fx ${k==='crit'?'critbtn':''}" data-grp="${p}_fx" data-v="${k}" title="${esc(tip)}">${lab}</button>`).join('')}</div>
   </div></div>`;}
 function renderFinals(p,m){const s=statsOf(m);
   // SP total — turns red when over 66 (Champions cap)
@@ -3654,7 +3716,7 @@ function renderFinals(p,m){const s=statsOf(m);
   // toggled off, we show the BASE sprite to make it visually clear that
   // the mon isn't evolving this battle.
   const art=g(p+'_art');
-  if(art)art.innerHTML=m.forme?pokeSprite(ef,'96'):'<span class="slotid-empty">?</span>';
+  if(art)art.innerHTML=m.forme?artItemHTML(m.item)+pokeSprite(ef,'96'):'<span class="slotid-empty">?</span>';
   syncMegaPill(p,m);}
 // Mega toggle — shown only when the current mon has a mega forme. Click flips
 // m.megaOff; ability resets to the base/mega slot-0 depending on the new state.
@@ -3703,7 +3765,17 @@ function populateSlot(p,m){
   syncFxRow(p,p==='a'?sideA:sideB);
   syncSpreadNote(p,m);
   renderFinals(p,m);}
-function readSlot(p,m){m.item=g(p+'_item').value.trim();m.ability=g(p+'_ability').value.trim();m.nature=g(p+'_nature').value;
+// Held-item badge in the corner of the slot sprite (icon from DEX.items; the
+// Champions-new mega stones have no art → ◆, same fallback as the item picker).
+function artItemHTML(item){
+  if(!item)return '';
+  const slug=DEX.items?.[item]?.sprite;
+  const t=_attrEsc(item+(descFor('item',item)?' — '+descFor('item',item):''));
+  return `<span class="slotid-item" title="${t}">${slug?`<img src="data/sprites/items/${slug}.png" alt="${esc(item)}" onerror="this.replaceWith('◆')">`:'◆'}</span>`;
+}
+function syncArtItem(p,m){const art=g(p+'_art');if(!art||!m.forme)return;
+  art.querySelector('.slotid-item')?.remove();art.insertAdjacentHTML('afterbegin',artItemHTML(m.item));}
+function readSlot(p,m){m.item=g(p+'_item').value.trim();syncArtItem(p,m);m.ability=g(p+'_ability').value.trim();m.nature=g(p+'_nature').value;
   if(!m.ev)m.ev=zeroEV();if(!m.boost)m.boost=zeroBoost();
   STAT_KEYS.forEach(([k])=>{const sp=g(p+'_sp_'+k);if(sp){m.ev[k]=Math.max(0,Math.min(32,+sp.value||0));const spv=g(p+'_spv_'+k);if(spv && +spv.value!==m.ev[k])spv.value=m.ev[k];}});
   m.moves=[0,1,2,3].map(i=>g(p+'_mv'+i).value.trim());
@@ -4872,7 +4944,7 @@ function renderDmg(){
     <datalist id="abilitylist">${ALL_ABILITIES.map(a=>`<option value="${esc(a)}">`).join('')}</datalist>
     <div class="teamsrow">${teamCardHTML('ally')}${teamCardHTML('enemy')}</div>
     <div class="dmgtop">${slotHTML('a','Ally')}
-    <div class="fieldbar">
+    <div class="dmgmid"><div class="fieldbar">
       <div class="fieldbar-inner">
       <div class="fline"><span class="flbl">Weather</span><div class="btnrow">
         ${WEATHERS.map(([k,lab])=>`<button class="optbtn weat-${k} ${weather===k?'active':''}" data-grp="weat" data-v="${k}">${lab}</button>`).join('')}
@@ -4890,7 +4962,7 @@ function renderDmg(){
         </div></details>
       </div></div>
       </div>
-    </div>
+    </div></div>
     ${slotHTML('b','Enemy')}</div>
     <div id="dmgresults"></div>`;
   wireSlot('a',A);wireSlot('b',B);
