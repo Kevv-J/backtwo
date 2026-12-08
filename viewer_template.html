@@ -262,8 +262,73 @@
   .cell{cursor:default;font-variant-numeric:tabular-nums;text-align:center;font-weight:600}
   .ko{outline:2px solid var(--bad)}
   .small{font-size:11px;color:var(--dim)}
-  .dmgtop{display:flex;gap:12px;margin-bottom:12px;flex-wrap:wrap}
-  .dmgslot{flex:1;min-width:320px;background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:0;overflow:hidden;display:flex;flex-direction:column}
+  /* Calc top: Ally 40% · Field 20% · Enemy 40%. The field column sticks
+     under the header while you scroll the slots. <1100px: Ally | Enemy with
+     the field bar as a full-width row below; phones: one column. */
+  .dmgtop{display:grid;grid-template-columns:minmax(0,2fr) minmax(190px,1fr) minmax(0,2fr);gap:12px;margin-bottom:12px;align-items:start}
+  .dmgtop > .fieldbar{margin:0;position:sticky;top:58px;padding:12px}
+  .dmgtop .fieldbar-inner{max-width:none}
+  .dmgtop .fline{flex-direction:column;align-items:stretch;gap:6px;margin:0 0 12px}
+  .dmgtop .fline:last-child{margin-bottom:0}
+  .dmgtop .flbl{text-align:left;min-width:0}
+  .dmgtop .fline .btnrow{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+  .dmgtop .fline .btnrow .optbtn{padding:6px 4px;font-size:10.5px}
+  .dmgtop .rare-fields{grid-column:1/-1}
+  .dmgtop .rare-fields[open] .rare-row{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:4px 0 0}
+  .dmgtop .rare-fields summary{display:block;text-align:center}
+  @media (max-width:1100px){
+    .dmgtop{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+    .dmgtop > .fieldbar{grid-column:1/-1;order:3;position:static}
+    .dmgtop .fieldbar-inner{max-width:920px}
+    .dmgtop .fline{flex-direction:row;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px 10px;margin:5px 0}
+    .dmgtop .flbl{text-align:right;min-width:60px}
+    .dmgtop .fline .btnrow{display:flex;flex-wrap:wrap;justify-content:center}
+    .dmgtop .fline .btnrow .optbtn{padding:3px 9px;font-size:10px}
+    .dmgtop .rare-fields{grid-column:auto}
+    .dmgtop .rare-fields[open] .rare-row{display:inline-flex;margin-left:4px}
+    .dmgtop .rare-fields summary{display:inline-block}
+  }
+  /* Slot identity: name + set on the left half, big sprite on the right. */
+  .slotid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:stretch}
+  .slotid-in{display:flex;flex-direction:column;gap:8px;justify-content:center;min-width:0}
+  .slotid-in input{width:100%}
+  .slotid-art{display:flex;align-items:center;justify-content:center;min-height:92px;border-radius:10px;
+    border:1px solid var(--line);background:radial-gradient(ellipse at 50% 70%,rgba(255,255,255,.06),transparent 70%)}
+  .dmgslot[data-p="a"] .slotid-art{background:radial-gradient(ellipse at 50% 70%,var(--atk-bg),transparent 75%)}
+  .dmgslot[data-p="b"] .slotid-art{background:radial-gradient(ellipse at 50% 70%,var(--def-bg),transparent 75%)}
+  .slotid-art .psprite{width:96px;height:96px;image-rendering:pixelated}
+  /* Stat table at 40% width (desktop only — phones keep their own rules):
+     label+value on one line, narrower SP column, boost chips flex to fill. */
+  @media (min-width:641px){
+    .dmgslot .statedit{table-layout:fixed}
+    .dmgslot .statedit colgroup col.statcol{width:92px}
+    .dmgslot .statedit colgroup col.spcol{width:128px}
+    .dmgslot .statedit .sk{white-space:nowrap;width:auto}
+    .dmgslot .statedit .spc{min-width:0}
+    .dmgslot .statedit .spslider{min-width:40px}
+    .dmgslot .statedit .stagerow{justify-content:stretch}
+    .dmgslot .statedit .stagec{flex:1 1 0;min-width:0;height:22px;padding:0}
+  }
+  @media (max-width:1400px) and (min-width:641px){
+    .dmgslot .statedit colgroup col.statcol{width:80px}
+    .dmgslot .statedit colgroup col.spcol{width:104px}
+    .dmgslot .statedit .stagerow{gap:1px}
+    .dmgslot .statedit .stagec{font-size:10px}
+  }
+  .movegrid > input{min-width:0;width:100%}
+  .setopt{display:flex;flex-direction:column;gap:2px;line-height:1.35;white-space:normal}
+  .setopt-t{font-weight:600;font-size:12.5px;color:var(--foreground)}
+  .setopt.top .setopt-t{color:var(--good)}
+  .setopt.type .setopt-t{color:var(--atk-color)}
+  .setopt.recent .setopt-t{font-weight:500;color:var(--muted-foreground)}
+  .setopt-s{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:11px;color:var(--dim)}
+  .slotid-empty{font-family:'Rajdhani','Inter',sans-serif;font-size:34px;font-weight:700;color:var(--dim);opacity:.5}
+  /* Calc inputs: larger, more legible text than the 13px global default
+     (16px on the name field also stops iOS zooming on focus). */
+  .dmgslot .slotbody input:not([type=range]):not(.spv){font-size:14px;padding:9px 11px}
+  .dmgslot .slotbody input.slot-name{font-size:16px;font-weight:600}
+  .dmgslot .slotbody input::placeholder{color:var(--dim)}
+  .dmgslot{min-width:0;background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:0;overflow:hidden;display:flex;flex-direction:column}
   .dmgslot[data-p="a"]{border-color:var(--atk-border)}
   .dmgslot[data-p="b"]{border-color:var(--def-border)}
   .slothd{padding:9px 14px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:0}
@@ -279,7 +344,6 @@
   .movegrid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:4px 0 2px}
   .statline{margin-top:8px;line-height:1.7}
   .myteam{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:12px}
-  #myta{height:84px}
   .btn{margin-top:7px;padding:7px 14px;border-radius:8px;border:1px solid var(--accent);background:var(--panel2);color:var(--txt);cursor:pointer;font-weight:600}
   .statedit{width:100%;border-collapse:collapse;margin:4px 0 6px}
   .statedit colgroup col.statcol{width:110px}
@@ -422,16 +486,19 @@
   .fightcardbtn{padding:1px 8px;border-radius:6px;border:1px solid var(--accent);background:var(--panel2);color:var(--accent);cursor:pointer;font-size:12px;font-weight:700;margin-right:4px}
   .fightcardbtn:hover{background:var(--accent);color:#0c0e12}
   /* My-team details/summary */
-  details.myteam{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:12px}
-  /* Ally/Enemy team blocks sit side-by-side on wide screens, stack on narrow. */
   .teamsrow{display:flex;gap:12px;margin-bottom:12px;flex-wrap:wrap}
-  .teamsrow > details.myteam{flex:1 1 320px;min-width:0;margin-bottom:0}
-  details.myteam summary{cursor:pointer;list-style:none;font-weight:600;display:flex;align-items:center;gap:6px}
-  details.myteam summary::-webkit-details-marker{display:none}
-  details.myteam summary::after{content:'▾';color:var(--muted-foreground);margin-left:auto;font-size:11px;transition:transform .15s}
-  details.myteam[open] summary::after{transform:rotate(180deg)}
-  details.myteam[open] summary{margin-bottom:8px}
-  /* Saved-team summary — visible enough not to miss */
+  /* My Team / Enemy Team cards — summary + one "Edit team" button that opens
+     the team pop-up (#builderoverlay: Pick Pokémon | Paste tabs). */
+  .teamcard{flex:1 1 320px;min-width:0;display:flex;align-items:center;gap:12px;background:var(--panel);
+    border:1px solid var(--line);border-radius:10px;padding:10px 14px;cursor:pointer;transition:border-color .12s}
+  .teamcard:hover{border-color:var(--border-strong)}
+  .teamcard.empty{border-style:dashed}
+  .teamcard .tc-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+  .teamcard .tc-head{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:8px;min-width:0}
+  .teamcard .tc-head strong{color:var(--foreground);font-size:14px;letter-spacing:.01em;flex:none}
+  .teamcard .tc-sub{color:var(--muted-foreground);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .teamcard .tc-mons{display:flex;gap:2px;flex-wrap:wrap}
+  .teamcard .tc-edit{flex:none;white-space:nowrap}
   .myteam-lbl{display:inline-flex;align-items:center;gap:8px}
   .myteam-lbl strong{color:var(--foreground);font-size:14px;letter-spacing:.01em}
   .myteam-ic{font-size:18px;line-height:1}
@@ -485,12 +552,6 @@
   .moverow.koimmune{opacity:0.65}
   .survive{color:var(--accent2);font-size:11px;margin-left:6px;font-weight:600}
   /* Speed-tier ribbon */
-  .speedribbon{background:linear-gradient(90deg,var(--atk-bg) 0%,var(--card) 50%,var(--def-bg) 100%);border:1px solid var(--line);border-radius:8px;padding:8px 14px;margin-bottom:10px;text-align:center;font-size:14px;font-weight:600}
-  .speedribbon:empty{display:none}
-  .speedribbon .fast-a,.speedribbon .slow-b{color:var(--atk-color)}
-  .speedribbon .fast-b,.speedribbon .slow-a{color:var(--def-color)}
-  .speedribbon .srpair{font-size:15px}
-  .speedribbon .seprator{color:var(--dim)}
   /* Pin button on slot header */
   .pinbtn{margin-left:6px;padding:2px 6px;border-radius:6px;border:1px solid var(--line);background:var(--panel2);color:var(--dim);cursor:pointer;font-size:13px;line-height:1}
   .pinbtn:hover{border-color:var(--accent)}
@@ -735,7 +796,7 @@
     .dmgslot{min-width:0;flex-basis:100%}
     .rescol{min-width:0;flex-basis:100%}
     .rescols{flex-direction:column}
-    .dmgtop{flex-direction:column}
+    .dmgtop{grid-template-columns:minmax(0,1fr)}
     /* Flex children inside wrapping containers need min-width:0 so they can
        actually shrink to fit; otherwise long words / inputs blow them open */
     .dmgtop > *, .rescols > *, .fld3 > * { min-width:0; }
@@ -1111,7 +1172,6 @@
   #spreadmatch .sm-mvw.dim{opacity:.32}
   #spreadmatch .sm-actions{display:flex;gap:10px;justify-content:flex-end}
   /* ─── Team Builder overlay ─────────────────────────────────────────── */
-  .myteam-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
   .btn-alt{background:transparent;color:var(--muted-foreground);border-color:var(--border)}
   .btn-alt:hover,.btn-alt:focus-visible{color:var(--foreground);border-color:var(--foreground);outline:none}
   #builderoverlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.82);z-index:150;
@@ -1126,13 +1186,19 @@
     border-radius:6px;padding:5px 10px;font-family:inherit;font-size:12px;cursor:pointer}
   .tb-back:hover,.tb-back:focus-visible{color:var(--foreground);border-color:var(--foreground);outline:none}
   .tb-title{font-family:'Rajdhani','Inter',sans-serif;font-size:20px;font-weight:700;margin:0;color:var(--foreground);letter-spacing:.02em}
-  .tb-io-toggle{background:transparent;border:1px solid var(--accent);color:var(--accent);border-radius:6px;
-    padding:5px 12px;font-family:inherit;font-size:11px;font-weight:600;cursor:pointer;letter-spacing:.04em}
-  .tb-io-toggle:hover,.tb-io-toggle:focus-visible{background:var(--accent);color:#0c0e12;outline:none}
-  .tb-io{max-height:0;overflow:hidden;transition:max-height .25s ease;background:var(--muted);border-bottom:1px solid var(--border)}
-  .tb-io.open{max-height:280px}
+  .tb-tabs{display:flex;gap:6px;padding:10px 18px 0;border-bottom:1px solid var(--border);background:var(--panel)}
+  .tb-tab{background:transparent;border:1px solid transparent;border-bottom:none;color:var(--muted-foreground);
+    font-family:'Rajdhani','Inter',sans-serif;font-weight:700;font-size:14px;letter-spacing:.03em;padding:8px 16px;
+    border-radius:8px 8px 0 0;cursor:pointer;margin-bottom:-1px}
+  .tb-tab:hover{color:var(--foreground)}
+  .tb-tab.active{color:var(--atk-color);background:var(--muted);border-color:var(--border);border-bottom:1px solid var(--muted)}
+  .tb-hint{padding:10px 20px 0;color:var(--muted-foreground);font-size:12px;line-height:1.5}
+  .tb-hint:empty{display:none}
+  .tb-io{background:var(--muted);border-bottom:1px solid var(--border)}
+  #builderoverlay[data-tab="pick"] .tb-io{display:none}
+  #builderoverlay[data-tab="paste"] .tb-slots{display:none}
   .tb-io-body{padding:14px 18px;display:flex;flex-direction:column;gap:10px}
-  .tb-io-body textarea{width:100%;min-height:120px;padding:10px 12px;background:var(--secondary);border:1px solid var(--border);
+  .tb-io-body textarea{width:100%;min-height:300px;padding:10px 12px;background:var(--secondary);border:1px solid var(--border);
     border-radius:6px;color:var(--foreground);font-family:'JetBrains Mono',ui-monospace,monospace;font-size:11.5px;
     line-height:1.5;resize:vertical;box-sizing:border-box}
   .tb-io-actions{display:flex;gap:8px;flex-wrap:wrap}
@@ -1224,6 +1290,7 @@
   .tb-ev-total{color:var(--muted-foreground);font-family:'JetBrains Mono',ui-monospace,monospace;font-size:10.5px;
     grid-column:1/-1;text-align:right;margin-top:4px;letter-spacing:.04em}
   .tb-ev-total.over{color:var(--bad);font-weight:600}
+  .tb-foot .tb-clear{margin-right:auto}
   .tb-foot{padding:12px 18px;display:flex;justify-content:flex-end;gap:10px;align-items:center;border-top:1px solid var(--border);background:var(--panel);border-radius:0 0 14px 14px}
   .tb-count{color:var(--muted-foreground);font-family:'JetBrains Mono',ui-monospace,monospace;font-size:11px;margin-right:auto}
   @media (max-width:640px){
@@ -1541,20 +1608,25 @@
   <div class="tb-box">
     <div class="tb-header">
       <button class="tb-back" onclick="closeBuilder()" aria-label="Close builder">← Back</button>
-      <h2 class="tb-title">Team Builder</h2>
-      <button class="tb-io-toggle" onclick="document.getElementById('tb-io').classList.toggle('open')" title="Toggle Showdown paste import/export">Import / Export ⇅</button>
+      <h2 class="tb-title">Edit My Team</h2>
+      <span></span>
     </div>
+    <div class="tb-tabs" role="tablist">
+      <button class="tb-tab" role="tab" data-tbtab="pick" onclick="tbSetTab('pick')">🧩 Pick Pokémon</button>
+      <button class="tb-tab" role="tab" data-tbtab="paste" onclick="tbSetTab('paste')">📋 Paste team</button>
+    </div>
+    <div class="tb-hint" id="tb-hint"></div>
     <div id="tb-io" class="tb-io">
       <div class="tb-io-body">
-        <textarea id="tb-paste" placeholder="Paste a Showdown export here to load into the builder, or copy the generated text below."></textarea>
+        <textarea id="tb-paste" spellcheck="false" placeholder="Paste a Showdown / Pokepaste export here, e.g.&#10;&#10;Garchomp @ Sitrus Berry&#10;Ability: Rough Skin&#10;EVs: 32 Atk / 32 Spe&#10;Jolly Nature&#10;- Earthquake&#10;- Dragon Claw&#10;..."></textarea>
         <div class="tb-io-actions">
-          <button class="btn" onclick="tbImportFromPaste()">← Load into builder</button>
-          <button class="btn btn-alt" onclick="tbExportToClipboard()">Copy paste text ⧉</button>
+          <button class="btn btn-alt" onclick="tbExportToClipboard()">Copy text ⧉</button>
         </div>
       </div>
     </div>
     <div id="tb-slots" class="tb-slots"></div>
     <div class="tb-foot">
+      <button class="btn btn-alt tb-clear" id="tb-clear" onclick="tbClearTeam()" title="Remove this saved team">Clear team</button>
       <span class="tb-count" id="tb-count">0 / 6 mons</span>
       <button class="btn btn-alt" onclick="closeBuilder()">Cancel</button>
       <button class="btn" data-tour="tb-save" onclick="tbSave()">Save team</button>
@@ -1723,8 +1795,10 @@ function byNewest(a,b){
     || _teamNum(b)-_teamNum(a);
 }
 let idx,pokeList,megaBases,speedRank,speedPos,scopeTeams;
+const _spreadTypeCache = new Map();   // spreadTypes() memo — reset with the index
 function rebuildIndex(){
   idx=new Map();
+  _spreadTypeCache.clear();
   scopeTeams=TEAMS.filter(teamInScope).sort(byNewest);
   scopeTeams.forEach(t=>{const formes=t.mons.map(m=>m.forme||m.name).filter(Boolean);
     t.mons.forEach(m=>{const key=m.forme||m.name;if(!key)return;
@@ -2828,31 +2902,94 @@ function setsFor(forme){const e=idx.get(forme);if(!e)return[];const map={};
   e.sets.forEach(s=>{const k=[s.item,s.evs,s.nature,(s.moves||[]).join(',')].join('|');const t=setTs(s.date);
     if(!map[k])map[k]={...s,n:1,ts:t};else{map[k].n++;if(t>map[k].ts){map[k].ts=t;map[k].date=s.date;}}});
   return Object.values(map).sort((a,b)=>b.ts-a.ts||b.n-a.n);}
-// defaultSet: pick the *most common stat spread* (evs+nature) for this forme.
-// Within that spread group, take the most recent variant for moves/item/ability.
-// Falls back to most-recent set if no usable spread is in the data.
+// ── DEFAULT SPREAD (spread types) ───────────────────────────────────────────
+// Exact-EV-string mode is fragile: players tweak 1–2 SP, so one popular idea
+// (bulky Kingambit) splinters into dozens of tiny groups and a small tidy one
+// (fast Kingambit) wins. Instead:
+//   1. group sets by SPREAD TYPE = which stats are heavily invested (≥16 SP),
+//      ignoring nature, with Def+SpD pooled as one "bulk" stat — a defensive
+//      mon's 28/24/11, 27/20/19 and 31/11/24 are one idea, just split
+//      differently (Farigiraf: 82% HP+bulk, not 35/31/16 across three types);
+//   2. weight every set by recency (exponential, SPREAD_HALF_LIFE_DAYS,
+//      measured from this Pokémon's newest set, so stale scrapes don't drift);
+//   3. within a type, each common nature is a VARIANT (Careful vs Impish
+//      Incineroar). Its spread is the REAL one closest to that nature's
+//      weighted average (a medoid — always a legal spread someone ran), so the
+//      Def/SpD lean matches the nature;
+//   4. item/ability/moves from the newest set with exactly that spread.
+// spreadTypes()[0] (top type's top nature) is the default.
+const SPREAD_HALF_LIFE_DAYS = 60;
+const SPREAD_INVESTED_MIN = 16;
+const SPREAD_VARIANT_MIN = 0.2;   // a nature needs ≥20% of its type to get its own entry
+const _SPREAD_STAT_LBL = {hp:'HP',atk:'Atk',spa:'SpA',spe:'Spe'};
+function _spreadTypeKey(ev){
+  const ks = ['hp','atk','spa','spe'].filter(k => (ev[k]||0) >= SPREAD_INVESTED_MIN);
+  if((ev.def||0) + (ev.spd||0) >= SPREAD_INVESTED_MIN) ks.push('bulk');   // listed last: HP+Atk+Def
+  return ks.length ? ks.join('+') : 'spread';
+}
+// Human label from the type key + the chosen spread's actual Def/SpD lean.
+function _spreadTypeLabel(key, ev){
+  if(key==='spread') return 'Even spread';
+  return key.split('+').map(k => {
+    if(k !== 'bulk') return _SPREAD_STAT_LBL[k];
+    const d = ev?.def||0, sd = ev?.spd||0;
+    return d >= 1.5*sd ? 'Def' : sd >= 1.5*d ? 'SpD' : 'Def+SpD';
+  }).join('+');
+}
+// Ranked variants for a forme: [{key,label,nature,share,typeShare,set}] —
+// grouped by type (heaviest first), then by nature within the type. Cached.
+function spreadTypes(forme){
+  if(_spreadTypeCache.has(forme)) return _spreadTypeCache.get(forme);
+  const e = idx.get(forme);
+  const sets = (e?.sets||[]).filter(s => s.evs);
+  const out = [];
+  if(sets.length){
+    const newest = Math.max(...sets.map(s => setTs(s.date)));
+    const oldest = Math.min(...sets.map(s => setTs(s.date) || newest));
+    const DAY = 864e5;
+    const rows = sets.map(s => {
+      const ev = parseEVs(s.evs);
+      const t = setTs(s.date) || oldest;
+      return {s, ev, t, key:_spreadTypeKey(ev), w: Math.pow(0.5, (newest - t) / (SPREAD_HALF_LIFE_DAYS*DAY))};
+    });
+    const total = rows.reduce((a,r) => a + r.w, 0);
+    const groups = new Map();
+    rows.forEach(r => { const g = groups.get(r.key) || {key:r.key, w:0, rows:[]}; g.w += r.w; g.rows.push(r); groups.set(r.key, g); });
+    [...groups.values()].sort((a,b) => b.w - a.w).forEach(g => {
+      const nat = new Map();
+      g.rows.forEach(r => { const n = r.s.nature||''; const v = nat.get(n) || {n, w:0, rows:[]}; v.w += r.w; v.rows.push(r); nat.set(n, v); });
+      const natures = [...nat.values()].sort((a,b) => b.w - a.w);
+      natures.forEach((v, i) => {
+        if(i > 0 && v.w / g.w < SPREAD_VARIANT_MIN) return;
+        // Medoid of this nature's sets: closest real spread to their weighted
+        // average. Ties → the spread more people ran (weighted), then newest.
+        const avg = {}; STAT_KEYS.forEach(([k]) => { avg[k] = v.rows.reduce((a,r) => a + (r.ev[k]||0)*r.w, 0) / v.w; });
+        const support = new Map(); v.rows.forEach(r => support.set(r.s.evs, (support.get(r.s.evs)||0) + r.w));
+        const dist = r => STAT_KEYS.reduce((a,[k]) => a + ((r.ev[k]||0) - avg[k])**2, 0);
+        const best = v.rows.slice().sort((a,b) => dist(a)-dist(b) || support.get(b.s.evs)-support.get(a.s.evs) || b.t-a.t)[0];
+        const twin = v.rows.filter(r => r.s.evs === best.s.evs).sort((a,b) => b.t-a.t)[0];
+        out.push({key:g.key, label:_spreadTypeLabel(g.key, best.ev), nature:v.n,
+          share: total ? v.w/total : 0, typeShare: total ? g.w/total : 0, set: twin.s});
+      });
+    });
+  }
+  _spreadTypeCache.set(forme, out);
+  return out;
+}
+function _monFromSet(forme, s){
+  return {forme,item:s.item||'',ability:s.ability||'',nature:s.nature||'Serious',ev:parseEVs(s.evs),boost:zeroBoost(),
+    moves:(s.moves||[]).slice(0,4).concat(['','','','']).slice(0,4),status:'ok',hpPct:100};
+}
+// defaultSet: the top spread type's chosen real set (see above). Falls back to
+// the newest set (no EV data) or a blank shell.
 function defaultSet(forme){
-  const e=idx.get(forme);
   const blank={forme,item:'',ability:'',nature:'Serious',ev:zeroEV(),boost:zeroBoost(),moves:['','','',''],status:'ok',hpPct:100};
-  if(!e||!e.sets.length)return blank;
-  // Bucket by stat spread = evs + nature
-  const buckets={};
-  e.sets.forEach(s=>{const k=(s.evs||'')+'|'+(s.nature||'');
-    if(!buckets[k])buckets[k]={n:0,sets:[]};
-    buckets[k].n++;buckets[k].sets.push(s);});
-  // Sort buckets: most-common first; tie-break by recency of newest set in the bucket
-  const ordered=Object.values(buckets).sort((a,b)=>{
-    if(b.n!==a.n)return b.n-a.n;
-    return Math.max(...b.sets.map(s=>setTs(s.date)))-Math.max(...a.sets.map(s=>setTs(s.date)));
-  });
-  // Prefer the most-common spread that has evs+nature; then with evs; then any
-  const bucket = ordered.find(b=>b.sets[0].evs&&b.sets[0].nature)
-              || ordered.find(b=>b.sets[0].evs)
-              || ordered[0];
-  if(!bucket)return blank;
-  // Within the chosen spread, pick the most recent variant for moves/item/ability
-  const s = bucket.sets.slice().sort((a,b)=>setTs(b.date)-setTs(a.date))[0];
-  return {forme,item:s.item||'',ability:s.ability||'',nature:s.nature||'Serious',ev:parseEVs(s.evs),boost:zeroBoost(),moves:(s.moves||[]).slice(0,4),status:'ok',hpPct:100};
+  const top = spreadTypes(forme)[0];
+  if(top) return _monFromSet(forme, top.set);
+  const e=idx.get(forme);
+  if(!e||!e.sets.length) return blank;
+  const s = e.sets.slice().sort((a,b)=>setTs(b.date)-setTs(a.date))[0];
+  return _monFromSet(forme, s);
 }
 // ── ENEMY SPREAD MATCHING (open-team-sheet tournaments) ─────────────────────
 // In open-team-sheet play the opponent's species/items/abilities/moves are known
@@ -3363,7 +3500,7 @@ function koNote(r){
 const g=id=>document.getElementById(id);
 function slotHTML(p,title){
   const tag=p==='a'?'Ally':'Enemy';
-  return `<div class="dmgslot" data-p="${p}"><div class="slothd"><h3>${title} <button class="pinbtn ${pinned===p?'locked':''}" data-p="${p}" title="Lock this slot — quick-picks go to the other slot">${pinned===p?'🔒':'🔓'}</button></h3><div class="slothd-right"><span id="${p}_megapill" class="mega-pill" hidden></span><span id="${p}_stance" class="stance-toggle"></span><span id="${p}_slotsprite" class="slotsprite"></span><span id="${p}_typeline" class="small"></span></div></div><div class="slotbody">
+  return `<div class="dmgslot" data-p="${p}"><div class="slothd"><h3>${title} <button class="pinbtn ${pinned===p?'locked':''}" data-p="${p}" title="Lock this slot — quick-picks go to the other slot">${pinned===p?'🔒':'🔓'}</button></h3><div class="slothd-right"><span id="${p}_megapill" class="mega-pill" hidden></span><span id="${p}_stance" class="stance-toggle"></span><span id="${p}_typeline" class="small"></span></div></div><div class="slotbody">
   ${(()=>{
     // Slot A gets a My Team quick-pick row; slot B gets a Fight-team quick-pick
     // row (when a team is being fought). If neither is available, render an
@@ -3392,8 +3529,10 @@ function slotHTML(p,title){
     }
     return '';
   })()}
-  <input id="${p}_search" placeholder="search any Pokémon…" list="formelist" autocomplete="off" onfocus="setTimeout(()=>this.select(),0)">
-  <input id="${p}_set" placeholder="— pick a Pokémon first —" autocomplete="off" onfocus="setTimeout(()=>this.select(),0)">
+  <div class="slotid"><div class="slotid-in">
+    <input id="${p}_search" class="slot-name" placeholder="search any Pokémon…" list="formelist" autocomplete="off" onfocus="setTimeout(()=>this.select(),0)">
+    <input id="${p}_set" placeholder="— pick a Pokémon first —" autocomplete="off" onfocus="setTimeout(()=>this.select(),0)">
+  </div><div class="slotid-art" id="${p}_art" aria-hidden="true"></div></div>
   <div class="fld3">
     <input id="${p}_item" list="itemlist" placeholder="Item" autocomplete="off" onfocus="setTimeout(()=>this.select(),0)">
     <input id="${p}_ability" list="abilitylist" placeholder="Ability" autocomplete="off" onfocus="setTimeout(()=>this.select(),0)">
@@ -3523,8 +3662,8 @@ function renderFinals(p,m){const s=statsOf(m);
   // Slot-header sprite reflects the currently-loaded mon. When mega is
   // toggled off, we show the BASE sprite to make it visually clear that
   // the mon isn't evolving this battle.
-  const sp=g(p+'_slotsprite');
-  if(sp)sp.innerHTML=m.forme?pokeSprite(ef,'32'):'';
+  const art=g(p+'_art');
+  if(art)art.innerHTML=m.forme?pokeSprite(ef,'96'):'<span class="slotid-empty">?</span>';
   syncMegaPill(p,m);}
 // Mega toggle — shown only when the current mon has a mega forme. Click flips
 // m.megaOff; ability resets to the base/mega slot-0 depending on the new state.
@@ -3685,13 +3824,33 @@ let _setLabels_b = ['— pick a Pokémon first —'];
 function _setLabelFor(s){
   return `${s.evs||'no EVs'} · ${s.nature||'neutral'}${s.item&&s.item!=='-'?' · '+s.item:''}${s.date?' · '+s.date:''}`;
 }
+// Picker entries: the top spread types ("Most common · HP+Atk Adamant 57%"),
+// then the 10 most recent individual sets. label → set lookup per side.
+let _setEntries_a = [], _setEntries_b = [];
+const _pct = x => Math.max(1, Math.round(x*100)) + '%';
+function setPickerEntries(forme){
+  const types = spreadTypes(forme).slice(0,5);
+  // label = what the input shows (short, unique); sub = the 2nd dropdown line.
+  const out = types.map((t,i) => ({
+    label: `${i===0?'Most common':'Also common'} · ${t.label} ${t.nature||'neutral'} (${_pct(t.share)})`,
+    sub: t.set.evs + (t.set.item && t.set.item!=='-' ? ' · ' + t.set.item : ''),
+    kind: i===0 ? 'top' : 'type', set: t.set }));
+  const seen = new Set(out.map(o => o.label));
+  setsFor(forme).filter(s => s.evs).slice(0,10).forEach(s => {
+    const l = `Recent · ${s.evs} · ${s.nature||'neutral'}`;
+    if(seen.has(l)) return; seen.add(l);
+    out.push({label:l, sub:[s.item&&s.item!=='-'?s.item:'', s.date||''].filter(Boolean).join(' · '), kind:'recent', set:s});
+  });
+  if(!out.length) out.push({label:'Most recent / default', set:null});
+  return out;
+}
 function rebuildSetOptions(p,m){
-  const ss=setsFor(m.forme).slice(0,10);
-  const labels=['Most recent / default', ...ss.map(_setLabelFor)];
-  if(p==='a') _setLabels_a=labels; else _setLabels_b=labels;
+  const entries = setPickerEntries(m.forme);
+  if(p==='a'){ _setEntries_a=entries; _setLabels_a=entries.map(e=>e.label); }
+  else { _setEntries_b=entries; _setLabels_b=entries.map(e=>e.label); }
   const inp=g(p+'_set');
-  inp.value=labels[0];
-  inp.title=labels[0];
+  inp.value=entries[0].label;
+  inp.title='Spread types: grouped by which stats are heavily invested (≥16 SP); share weights recent sets higher.';
 }
 function wireSlot(p,m){
   function applyForme(v){
@@ -3722,20 +3881,21 @@ function wireSlot(p,m){
     defaultEmpty:()=>p==='a'?_setLabels_a:_setLabels_b,
     usage:()=>0,
     openShowsAll:true,
-    renderOption:(v)=>`<div class="sp-name" style="white-space:normal;line-height:1.4">${esc(v)}</div>`,
+    minWidth:400,
+    renderOption:(v)=>{
+      const e=(p==='a'?_setEntries_a:_setEntries_b).find(x=>x.label===v);
+      return `<div class="setopt ${e?.kind||''}"><div class="setopt-t">${esc(v)}</div>${e?.sub?`<div class="setopt-s">${esc(e.sub)}</div>`:''}</div>`;
+    },
     onPick:(label)=>{
-      const labels=p==='a'?_setLabels_a:_setLabels_b;
-      const ss=setsFor(m.forme).slice(0,10);
-      const i=labels.indexOf(label)-1;  // 0-th entry is "Most recent / default"
-      if(i<0||!ss[i])Object.assign(m,defaultSet(m.forme));
-      else{const s=ss[i];m.item=s.item||'';m.ability=s.ability||'';m.nature=s.nature||'Serious';m.ev=parseEVs(s.evs);m.boost=zeroBoost();m.moves=(s.moves||[]).slice(0,4);while(m.moves.length<4)m.moves.push('');m.status='ok';m.hpPct=100;}
+      const ent=(p==='a'?_setEntries_a:_setEntries_b).find(e=>e.label===label);
+      if(!ent||!ent.set)Object.assign(m,defaultSet(m.forme));
+      else{const s=ent.set;m.item=s.item||'';m.ability=s.ability||'';m.nature=s.nature||'Serious';m.ev=parseEVs(s.evs);m.boost=zeroBoost();m.moves=(s.moves||[]).slice(0,4);while(m.moves.length<4)m.moves.push('');m.status='ok';m.hpPct=100;}
       _resetSlotTransients(m);
       correctMegaAbility(m);
       populateSlot(p,m);if(p==='a')selA=null;else selB=null;
       afterSlotChange(p,m);
       updateResults();
-      // Restore the label in the input — populateSlot repaints all fields
-      // including this one via the "Most recent / default" label.
+      // Restore the label in the input — populateSlot repaints all fields.
       g(p+'_set').value=label;
     },
     onClear:()=>{ /* keep current values; deleting the label is a no-op */ },
@@ -4465,20 +4625,6 @@ function effSpeed(m, side){
   if(m.ability==='Unburden' && !m.item) spe*=2;
   return Math.floor(spe);
 }
-function renderSpeedRibbon(){
-  const ribbon=g('speedribbon'); if(!ribbon) return;
-  if(!A.forme||!B.forme){ribbon.innerHTML='';return;}
-  const sa=effSpeed(A,sideA), sb=effSpeed(B,sideB);
-  if(sa==null||sb==null){ribbon.innerHTML='';return;}
-  const tr=field.trickRoom;
-  const tie=sa===sb;
-  if(tie){ribbon.innerHTML=`<span class="srpair"><b>A</b> Spe ${sa} <span class="seprator">≡</span> <b>B</b> Spe ${sb}</span> <span class="small">speed tie${tr?' · TR active':''}</span>`;return;}
-  const aFirst = tr ? sa<sb : sa>sb;
-  const fast=aFirst?'A':'B', slow=aFirst?'B':'A';
-  const fastVal=aFirst?sa:sb, slowVal=aFirst?sb:sa;
-  const diff=Math.abs(sa-sb);
-  ribbon.innerHTML=`<span class="srpair"><b class="fast-${fast.toLowerCase()}">${fast} ${fastVal}</b> → <b class="slow-${slow.toLowerCase()}">${slow} ${slowVal}</b></span> <span class="small">+${diff} ${fast} first${tr?' · TR active':''}</span>`;
-}
 // Live header field summary string (e.g. "Sun · Electric terrain · Trick Room")
 function updateFieldSummary(){
   const el=g('fieldsum'); if(!el) return;
@@ -4503,7 +4649,6 @@ function resetCalc(){
 }
 function updateResults(){const el=g('dmgresults');
   updateFieldSummary();
-  renderSpeedRibbon();
   renderMatrix();
   if(!A.forme||!B.forme){el.innerHTML='<div class="empty">Pick a Pokémon on each side, then click a move to see its calc.</div>';return;}
   if(selA==null)selA=bestDmgIdx(A,B,'A');if(selB==null)selB=bestDmgIdx(B,A,'B');
@@ -4713,30 +4858,31 @@ function afterSlotSwitch(p,m){
   syncFxRow(other, other==='a'?sideA:sideB);
   syncFieldUI();
 }
+// My Team / Enemy Team summary card: trainer icon, title, the team's sprites
+// (or a one-line how-to when empty) and an Edit/Add button → openBuilder.
+function teamCardHTML(side){
+  const isE = side==='enemy';
+  const mons = isE ? (fightTeam ? fightTeam.mons : enemyTeam) : myTeam;
+  const has = !!(mons && mons.length);
+  const sub = !has
+    ? (isE ? 'Paste their open team sheet, or pick their 6' : 'Add your team once — it stays saved in this browser')
+    : (isE && fightTeam ? '⚔ '+esc(fightTeam.team.description||fightTeam.team.team_id) : '');
+  return `<div class="teamcard${has?'':' empty'}" data-side="${isE?'enemy':'ally'}" data-tour="${isE?'enemy-card':'myteam-card'}" role="button" tabindex="0" aria-label="${isE?'Edit enemy team':'Edit my team'}">
+    <img class="myteam-ic myteam-ic-img" src="data/sprites/trainer-${isE?'gary':'red'}.png" alt="" loading="lazy">
+    <div class="tc-main"><div class="tc-head"><strong>${isE?'Enemy Team':'My Team'}</strong>${sub?`<span class="tc-sub">${sub}</span>`:''}</div>
+      ${has?`<div class="tc-mons">${mons.map(m=>pokeSprite(m.forme||m.name,'32')).join('')}</div>`:''}</div>
+    <button class="btn ${has?'btn-alt':''} tc-edit" id="${isE?'enemyedit':'myedit'}" type="button" tabindex="-1">${has?'✎ Edit team':'+ Add team'}</button>
+  </div>`;
+}
 function renderDmg(){
   g('dmgpad').innerHTML=`
     <datalist id="formelist">${ALL_FORMES.map(f=>`<option value="${esc(f)}">`).join('')}</datalist>
     <datalist id="itemlist">${ALL_ITEMS.map(i=>`<option value="${esc(i)}">`).join('')}</datalist>
     <datalist id="movelist">${ALL_MOVES.map(mv=>`<option value="${esc(mv)}">`).join('')}</datalist>
     <datalist id="abilitylist">${ALL_ABILITIES.map(a=>`<option value="${esc(a)}">`).join('')}</datalist>
-    <div class="teamsrow">
-    <details class="myteam" data-tour="myteam-paste" ${myTeam.length?'':'open'}><summary>${myTeam.length?'<span class="myteam-lbl"><img class="myteam-ic myteam-ic-img" src="data/sprites/trainer-red.png" alt="Red" loading="lazy"><strong>My Team</strong> <span class="small myteam-hint">tap to edit</span></span>':'<strong>Paste your team</strong> <span class="small">Showdown export — saved in this browser, used for quick-picks</span>'}</summary>
-      <textarea id="myta" placeholder="Garchomp @ Sitrus Berry&#10;Ability: Rough Skin&#10;EVs: 32 Atk / 32 Spe&#10;Jolly Nature&#10;- Earthquake&#10;- Dragon Claw&#10;...">${esc(myTeam.raw||'')}</textarea>
-      <div class="myteam-actions">
-        <button id="mysave" class="btn">Save my team</button>
-        <button id="mybuild" data-tour="open-builder" class="btn btn-alt" title="Build a team with dropdowns instead of pasting">🛠 Build team →</button>
-      </div></details>
-    <details class="myteam enemyteam"><summary>${enemyTeam.length?'<span class="myteam-lbl"><img class="myteam-ic myteam-ic-img" src="data/sprites/trainer-gary.png" alt="Gary" loading="lazy"><strong>Enemy Team</strong> <span class="small myteam-hint">tap to edit</span></span>':'<span class="myteam-lbl"><img class="myteam-ic myteam-ic-img" src="data/sprites/trainer-gary.png" alt="Gary" loading="lazy"><strong>Enemy Team</strong> <span class="small">open-team-sheet opponent — quick-pick chips appear on the Enemy slot</span></span>'}</summary>
-      <textarea id="enemyta" placeholder="Landorus-Therian @ Assault Vest&#10;Ability: Intimidate&#10;EVs: 32 HP / 32 Atk / 32 Spe&#10;Adamant Nature&#10;- Earthquake&#10;- Rock Slide&#10;...">${esc(enemyTeam.raw||'')}</textarea>
-      <div class="myteam-actions">
-        <button id="enemysave" class="btn">Save enemy team</button>
-        <button id="enemybuild" class="btn btn-alt" title="Build the enemy team with dropdowns instead of pasting">🛠 Build enemy team →</button>
-        ${enemyTeam.length?'<button id="enemyclear" class="btn btn-alt" title="Clear the saved enemy team">Clear</button>':''}
-      </div></details>
-    </div>
+    <div class="teamsrow">${teamCardHTML('ally')}${teamCardHTML('enemy')}</div>
     <div id="matrixpane"></div>
-    <div id="speedribbon" class="speedribbon"></div>
-    <div class="dmgtop">${slotHTML('a','Ally')}${slotHTML('b','Enemy')}</div>
+    <div class="dmgtop">${slotHTML('a','Ally')}
     <div class="fieldbar">
       <div class="fieldbar-inner">
       <div class="fline"><span class="flbl">Weather</span><div class="btnrow">
@@ -4756,6 +4902,7 @@ function renderDmg(){
       </div></div>
       </div>
     </div>
+    ${slotHTML('b','Enemy')}</div>
     <div id="dmgresults"></div>`;
   wireSlot('a',A);wireSlot('b',B);
   // Field button handlers (single-click). Doubles is hard-pinned (see line ~838) — no Singles toggle in UI.
@@ -4771,21 +4918,11 @@ function renderDmg(){
     // Click the active terrain again → toggle it back off (to none).
     field.terrain=(field.terrain===b.dataset.v)?'none':b.dataset.v;syncBtnGroup('terr',field.terrain);updateResults();});
   document.querySelectorAll('[data-grp="rm"]').forEach(b=>b.onclick=()=>{const k=b.dataset.v;field[k]=field[k]?0:1;b.classList.toggle('active',!!field[k]);updateResults();});
-  g('mysave').onclick=()=>{const raw=g('myta').value;try{localStorage.setItem('vgc_myteam_raw',raw);}catch(e){}
-    myTeam=parseShowdown(raw);myTeam.raw=raw;renderDmg();};
-  const mybuild=g('mybuild'); if(mybuild) mybuild.onclick=()=>openBuilder('ally');
-  const enemysave=g('enemysave'); if(enemysave) enemysave.onclick=()=>{
-    const raw=g('enemyta').value;
-    try{localStorage.setItem('vgc_enemyteam_raw',raw);}catch(e){}
-    enemyTeam=parseShowdown(raw);enemyTeam.raw=raw;renderDmg();
-    maybeOfferSpreadMatch();   // open-team-sheet: offer to borrow spreads
-  };
-  const enemybuild=g('enemybuild'); if(enemybuild) enemybuild.onclick=()=>openBuilder('enemy');
-  const enemyclear=g('enemyclear'); if(enemyclear) enemyclear.onclick=()=>{
-    enemyTeam=[]; enemyTeam.raw='';
-    try{localStorage.removeItem('vgc_enemyteam_raw');}catch(e){}
-    renderDmg();
-  };
+  // Team cards: the whole card (and its Edit button) opens the team pop-up.
+  document.querySelectorAll('.teamcard[data-side]').forEach(c=>{
+    c.onclick=()=>openBuilder(c.dataset.side);
+    c.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openBuilder(c.dataset.side);}};
+  });
   // My-team quick picks (slot A). Only the mybtns that have data-i (i.e., not
   // ftbtn/etbtn siblings) trigger the my-team load.
   document.querySelectorAll('.mybtn[data-i]').forEach(b=>b.onclick=()=>{
@@ -5091,8 +5228,9 @@ function attachSmartPicker(input, opts){
     const navH=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--bottom-nav-h'))||0;
     const bottomLimit=vh-navH-8;
     // Width: prefer input width, clamped to viewport with 8px margins.
-    const desiredW=Math.max(r.width, 240);
-    const maxW=Math.min(380, vw-16);
+    // opts.minWidth lets a narrow input open a wider dropdown (set picker).
+    const desiredW=Math.max(r.width, opts.minWidth||240);
+    const maxW=Math.min(Math.max(380, opts.minWidth||0), vw-16);
     const width=Math.min(desiredW, maxW);
     // Left: align to input, but keep the box fully on screen.
     const left=Math.max(8, Math.min(r.left, vw-width-8));
@@ -5899,30 +6037,68 @@ function serializeShowdown(mons){
   }).join('\n\n');
 }
 let tbSlots = [];  // 6 slots, each a mon-shaped object
-let tbMode = 'ally';  // 'ally' → myTeam / #myta ; 'enemy' → enemyTeam / #enemyta
+let tbMode = 'ally';  // 'ally' → myTeam ; 'enemy' → enemyTeam
+let tbTab = 'pick';   // 'pick' (6 slot forms) | 'paste' (Showdown text)
 function _tbBlankSlot(){
   return {name:'',forme:'',item:'',ability:'',nature:'Serious',
     ev:zeroEV(),evs:'',boost:zeroBoost(),moves:['','','',''],
     status:'ok',hpPct:100};
 }
-function openBuilder(mode){
+// The team pop-up ("Edit team" on the My Team / Enemy Team cards). Two tabs
+// over one state: Pick Pokémon (tbSlots forms) and Paste (Showdown text);
+// switching tabs converts between them, Save commits whichever is showing.
+const TB_TAB_KEY = 'bt_tb_tab_';
+function openBuilder(mode, tab){
   tbMode = mode === 'enemy' ? 'enemy' : 'ally';
-  // Seed slots from the mode's textarea (or persisted team), padded to 6.
-  const pasteId = tbMode === 'enemy' ? 'enemyta' : 'myta';
-  const team = tbMode === 'enemy' ? enemyTeam : myTeam;
-  const raw = document.getElementById(pasteId)?.value || team.raw || '';
+  // Seed from the saved team — or, for the enemy, the archive team being fought.
+  let raw;
+  if(tbMode === 'enemy' && fightTeam) raw = serializeShowdown(fightTeam.mons);
+  else raw = (tbMode === 'enemy' ? enemyTeam : myTeam).raw || '';
   const parsed = raw ? parseShowdown(raw) : [];
   tbSlots = [];
   for(let i=0;i<6;i++) tbSlots.push(parsed[i] ? {...parsed[i]} : _tbBlankSlot());
   document.getElementById('tb-paste').value = raw;
-  // Header title flips per mode; underlying overlay markup is shared.
-  const titleEl = document.querySelector('#builderoverlay .tb-title');
-  if(titleEl) titleEl.textContent = tbMode === 'enemy' ? 'Enemy Team Builder' : 'Team Builder';
-  document.getElementById('builderoverlay').classList.add('open');
-  document.getElementById('builderoverlay').dataset.mode = tbMode;
-  document.getElementById('tb-io').classList.remove('open');
+  const ov = document.getElementById('builderoverlay');
+  const titleEl = ov.querySelector('.tb-title');
+  if(titleEl) titleEl.textContent = tbMode === 'enemy' ? 'Edit Enemy Team' : 'Edit My Team';
+  document.getElementById('tb-hint').innerHTML = tbMode === 'enemy'
+    ? 'Facing an <b>open team sheet</b>? Paste it — if it has no EVs, we\'ll offer real spreads from archive teams running the same six.'
+    : 'Your team becomes the Ally quick-picks in every calc. Saved in this browser only.';
+  const clr = document.getElementById('tb-clear');
+  if(clr) clr.hidden = !raw;
+  ov.classList.add('open');
+  ov.dataset.mode = tbMode;
+  // Tab: explicit > last used for this side > Paste for enemy sheets, Pick for mine.
+  let last = null; try{ last = localStorage.getItem(TB_TAB_KEY + tbMode); }catch(e){}
+  tbTab = tab || last || (tbMode === 'enemy' ? 'paste' : 'pick');
+  _tbApplyTab();
   tbRender();
   try{ tcount && tcount('builder/open','builder: open ' + tbMode); }catch(e){}
+}
+function _tbApplyTab(){
+  const ov = document.getElementById('builderoverlay');
+  ov.dataset.tab = tbTab;
+  ov.querySelectorAll('.tb-tab').forEach(b => {
+    const on = b.dataset.tbtab === tbTab;
+    b.classList.toggle('active', on); b.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+}
+function tbSetTab(tab){
+  if(tab === tbTab) return;
+  // Carry the current team across: forms → text, or text → forms.
+  if(tab === 'paste') document.getElementById('tb-paste').value = serializeShowdown(tbSlots);
+  else tbImportFromPaste();
+  tbTab = tab;
+  try{ localStorage.setItem(TB_TAB_KEY + tbMode, tab); }catch(e){}
+  _tbApplyTab();
+  if(tab === 'paste') document.getElementById('tb-paste')?.focus({preventScroll:true});
+}
+function tbClearTeam(){
+  try{ localStorage.removeItem(tbMode === 'enemy' ? 'vgc_enemyteam_raw' : 'vgc_myteam_raw'); }catch(e){}
+  if(tbMode === 'enemy'){ enemyTeam = []; enemyTeam.raw = ''; fightTeam = null; }
+  else { myTeam = []; myTeam.raw = ''; }
+  closeBuilder();
+  renderDmg();
 }
 function closeBuilder(){
   document.getElementById('builderoverlay').classList.remove('open');
@@ -6142,21 +6318,23 @@ function _tbAudit(){
   return gaps;
 }
 function _tbDoSave(){
-  const raw = serializeShowdown(tbSlots);
+  // Paste tab: keep the user's text verbatim (it's what they pasted).
+  const raw = tbTab === 'paste' ? document.getElementById('tb-paste').value.trim() : serializeShowdown(tbSlots);
   const storageKey = tbMode === 'enemy' ? 'vgc_enemyteam_raw' : 'vgc_myteam_raw';
   try{ localStorage.setItem(storageKey, raw); }catch(e){}
   const parsed = parseShowdown(raw);
-  if(tbMode === 'enemy'){ enemyTeam = parsed; enemyTeam.raw = raw; }
+  // A saved enemy team replaces any archive team being fought.
+  if(tbMode === 'enemy'){ enemyTeam = parsed; enemyTeam.raw = raw; fightTeam = null; }
   else { myTeam = parsed; myTeam.raw = raw; }
-  // Sync the paste textarea in the matching panel
-  const pasteEl = document.getElementById(tbMode === 'enemy' ? 'enemyta' : 'myta');
-  if(pasteEl) pasteEl.value = raw;
   closeBuilder();
   renderDmg();
   if(tbMode === 'enemy') maybeOfferSpreadMatch();   // offer to borrow spreads for spread-less enemy sheets
   try{ tcount && tcount('builder/save','builder: save ' + tbMode); }catch(e){}
 }
 function tbSave(){
+  // The completeness audit is for teams built in the forms. Pasted exports
+  // and enemy sheets (no EVs by design) save straight away.
+  if(tbTab === 'paste' || tbMode === 'enemy'){ _tbDoSave(); return; }
   const gaps = _tbAudit();
   if(gaps.length === 0){ _tbDoSave(); return; }
   // Render a confirm modal listing the missing pieces per slot. User can
@@ -6363,13 +6541,18 @@ function _tourOtsRaw(){
   ].filter(Boolean).join('\n')).join('\n\n');
   return _tourOtsCache;
 }
-// Put the sheet in the enemy box and Save → opens the spread-match modal.
+// Open the Enemy Team pop-up on its Paste tab (idempotent).
+function _tourOpenEnemyPaste(){
+  const ov = document.getElementById('builderoverlay');
+  if(!ov.classList.contains('open') || ov.dataset.mode !== 'enemy') openBuilder('enemy', 'paste');
+  else if(tbTab !== 'paste'){ tbTab = 'paste'; _tbApplyTab(); }
+}
+// Put the sheet in the pop-up and Save → opens the spread-match modal.
 async function _tourOtsSave(signal){
   if(document.querySelector('#spreadmatch.open')) return;
-  const d = document.querySelector('details.enemyteam'); if(d) d.open = true;
-  const ta = document.getElementById('enemyta');
-  if(ta) ta.value = _tourOtsRaw();
-  document.getElementById('enemysave')?.click();
+  _tourOpenEnemyPaste();
+  document.getElementById('tb-paste').value = _tourOtsRaw();
+  tbSave();
   await _waitFor('#spreadmatch.open .sm-team', signal, 2000).catch(()=>{});
 }
 // Press cue: a spinning colour ring + "👆 Clicking X" label around `el`,
@@ -6515,25 +6698,31 @@ const TOUR_LIB = {
   'ots-open': { view:'dmg',
     prereq: async () => {
       document.getElementById('spreadmatch')?.classList.remove('open');
+      closeBuilder();
       fightTeam = null;                 // the sheet, not an archive team, is the enemy
       enemyTeam = []; enemyTeam.raw = '';
       renderDmg();
     },
-    setup:  async () => {
-      const d = document.querySelector('details.enemyteam'); if(d) d.open = true;
-      await _tourBringIntoView(d);
-    },
-    spotlight: 'details.enemyteam',
-    tip: { title:'🏆 Bo3: paste their open team sheet', body:'Open team sheets show species, items, abilities and moves — but no EVs. Paste theirs into Enemy Team.', placement:'bottom' },
+    setup:  async () => { await _tourBringIntoView(document.querySelector('.teamcard[data-side="enemy"]')); },
+    spotlight: '.teamcard[data-side="enemy"]',
+    tip: { title:'🏆 Bo3: add their open team sheet', body:'Open team sheets show species, items, abilities and moves — but no EVs. Tap “+ Add team” on Enemy Team.', placement:'bottom' },
     autoAdvanceMs: 2600 },
 
   'ots-paste': { view:'dmg',
-    prereq: async () => {
-      document.getElementById('spreadmatch')?.classList.remove('open');
-      const d = document.querySelector('details.enemyteam'); if(d) d.open = true;
-    },
+    prereq: async () => { document.getElementById('spreadmatch')?.classList.remove('open'); },
     setup:  async (ctx) => {
-      const ta = document.getElementById('enemyta'); if(!ta) return;
+      const ov = document.getElementById('builderoverlay');
+      if(!(ov.classList.contains('open') && ov.dataset.mode === 'enemy')){
+        await _tourPressBtn(document.getElementById('enemyedit'), ctx);
+        if(ctx.signal.aborted) return;
+        if(!ov.classList.contains('open')) openBuilder('enemy', 'paste');
+      }
+      if(tbTab !== 'paste'){
+        await _tourPressBtn(document.querySelector('#builderoverlay .tb-tab[data-tbtab="paste"]'), ctx);
+        if(ctx.signal.aborted) return;
+        _tourOpenEnemyPaste();
+      }
+      const ta = document.getElementById('tb-paste'); if(!ta) return;
       await _tourBringIntoView(ta);
       const raw = _tourOtsRaw();
       if(_tourCtx?.fastForward){ ta.value = raw; return; }
@@ -6550,14 +6739,21 @@ const TOUR_LIB = {
         }
       } finally { _tourHideTyping(); }
     },
-    spotlight: '#enemyta',
-    tip: { title:'Their sheet — no spreads', body:'Six Pokémon with items, abilities and moves. Without EVs, damage numbers would be guesses…', placement:'bottom' },
+    spotlight: '#tb-paste',
+    tip: { title:'Paste their sheet — no spreads', body:'Six Pokémon with items, abilities and moves (you can also pick them one by one under 🧩 Pick Pokémon). Without EVs, damage numbers would be guesses…', placement:'bottom' },
     autoAdvanceMs: 2400 },
 
   'ots-match': { view:'dmg',
-    prereq: async () => {},
+    prereq: async () => {
+      if(!document.querySelector('#spreadmatch.open')){
+        _tourOpenEnemyPaste();
+        const ta = document.getElementById('tb-paste');
+        if(ta && !ta.value.trim()) ta.value = _tourOtsRaw();
+      }
+    },
     setup:  async (ctx) => {
-      await _tourPressBtn(document.getElementById('enemysave'), ctx);
+      if(!document.querySelector('#spreadmatch.open'))
+        await _tourPressBtn(document.querySelector('#builderoverlay [data-tour="tb-save"]'), ctx, 'Clicking Save team');
       if(ctx.signal.aborted) return;
       await _tourOtsSave(ctx.signal);   // no-op if the click already opened it
     },
@@ -6577,10 +6773,10 @@ const TOUR_LIB = {
 
   // ── Shared tail: my team → pick a pair → read the calc ──
   'myteam': { view:'dmg',
-    prereq: async () => { document.getElementById('spreadmatch')?.classList.remove('open'); _tourPresetMyTeam(); },
-    setup:  async () => { await _tourBringIntoView(document.querySelector('.dmgslot[data-p="a"] .myrow')); },
-    spotlight: '.dmgslot[data-p="a"] .myrow',
-    tip: { title:'Your team — save it once', body:'Paste your Showdown export or use 🛠 Build team under My Team. It stays saved in this browser. (Sample team for this demo — yours comes back when the tour ends.)', placement:'bottom' },
+    prereq: async () => { document.getElementById('spreadmatch')?.classList.remove('open'); closeBuilder(); _tourPresetMyTeam(); },
+    setup:  async () => { await _tourBringIntoView(document.querySelector('.teamcard[data-side="ally"]')); },
+    spotlight: '.teamcard[data-side="ally"]',
+    tip: { title:'Your team — add it once', body:'Tap ✎ Edit team on My Team to pick your 6 or paste a Showdown export. It stays saved in this browser and becomes your Ally quick-picks. (Sample team for this demo — yours comes back when the tour ends.)', placement:'bottom' },
     autoAdvanceMs: 3000 },
 
   'pick-pair': { view:'dmg',
@@ -6900,6 +7096,7 @@ function _endTour(reason){
   try{ if(_tourStep >= 0) tcount && tcount('tour/'+_tourJourney+'/'+(reason==='completed'?'done':'exit-'+(_tourStep+1)),
     'tour '+_tourJourney+': '+reason); }catch(e){}
   document.getElementById('spreadmatch')?.classList.remove('open');
+  if(_tourStep >= 0) closeBuilder();
   document.getElementById('tourspot').classList.remove('open');
   document.getElementById('tourtip').classList.remove('open');
   _tourHideTyping();
@@ -6924,7 +7121,6 @@ function _endTour(reason){
       if(backup === '') localStorage.removeItem('vgc_myteam_raw');
       else localStorage.setItem('vgc_myteam_raw', backup);
       try{ myTeam = parseShowdown(backup) || []; if(myTeam) myTeam.raw = backup; }catch(_){}
-      const ta = document.getElementById('myta'); if(ta) ta.value = backup;
       localStorage.removeItem('vgc_myteam_raw.pretour');
     }
     // Same for the enemy team (the Tournament journey saves a sample sheet).

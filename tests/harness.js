@@ -110,7 +110,7 @@ globalThis.__exportCalc = { calcDmg, effectiveBP, statsOf, pokeRound,
   calcSummary, jsForme, normSpec, PSYSHOCK_MOVES,
   spreadMatchScore, monHasSpread, bestSpreadFor, matchingTeamsFor,
   accuracyInfo, healInfo, recoilInfo, legalMoveIds, toId, descFor,
-  afterSlotSwitch, applySlotAutoWire, classifyCalcKey, setShortcutsEnabled, effSpeed, byNewest, ALL_ITEMS, baseOf };
+  afterSlotSwitch, applySlotAutoWire, classifyCalcKey, setShortcutsEnabled, effSpeed, byNewest, ALL_ITEMS, baseOf, defaultSet, spreadTypes, setPickerEntries, idx: () => idx };
 `;
 const combined = stubDoc
   + scripts.map((body, i) =>
@@ -139,7 +139,7 @@ export const {
   calcSummary, jsForme, normSpec, PSYSHOCK_MOVES,
   spreadMatchScore, monHasSpread, bestSpreadFor, matchingTeamsFor,
   accuracyInfo, healInfo, recoilInfo, legalMoveIds, toId, descFor,
-  afterSlotSwitch, applySlotAutoWire, classifyCalcKey, setShortcutsEnabled, effSpeed, byNewest, ALL_ITEMS, baseOf,
+  afterSlotSwitch, applySlotAutoWire, classifyCalcKey, setShortcutsEnabled, effSpeed, byNewest, ALL_ITEMS, baseOf, defaultSet, spreadTypes, setPickerEntries, idx,
 } = _exp;
 
 export function setState({ atk, def, sA, sB, w, f }) {
