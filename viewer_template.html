@@ -556,15 +556,6 @@
   .pinbtn{margin-left:6px;padding:2px 6px;border-radius:6px;border:1px solid var(--line);background:var(--panel2);color:var(--dim);cursor:pointer;font-size:13px;line-height:1}
   .pinbtn:hover{border-color:var(--accent)}
   .pinbtn.locked{border-color:var(--accent2);color:var(--accent2);background:#2a2415}
-  /* Lead matchup matrix */
-  .mxwrap{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:12px}
-  .mxwrap summary{cursor:pointer;list-style:none;margin-bottom:8px}
-  .mxwrap summary::-webkit-details-marker{display:none}
-  .mxgrid{border-collapse:separate;border-spacing:3px;width:100%}
-  .mxgrid th{position:static;background:var(--panel2);font-weight:600;padding:5px 7px;color:var(--dim);font-size:11px;text-align:center;border:1px solid var(--line);cursor:default}
-  .mxgrid .mxcell{background:var(--panel2);border:1px solid var(--line);padding:6px 8px;text-align:center;font-weight:700;font-size:12px;cursor:pointer;font-variant-numeric:tabular-nums}
-  .mxgrid .mxcell:hover{background:#1e222b;border-color:var(--accent)}
-  .mxgrid .mxcell.empty{color:var(--dim);cursor:default;font-weight:400}
   /* Find Team view */
   .findhdr{margin-bottom:14px}
   .findbox{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin-bottom:10px}
@@ -4649,7 +4640,6 @@ function resetCalc(){
 }
 function updateResults(){const el=g('dmgresults');
   updateFieldSummary();
-  renderMatrix();
   if(!A.forme||!B.forme){el.innerHTML='<div class="empty">Pick a Pokémon on each side, then click a move to see its calc.</div>';return;}
   if(selA==null)selA=bestDmgIdx(A,B,'A');if(selB==null)selB=bestDmgIdx(B,A,'B');
   el.innerHTML=`<div class="rescols">
@@ -4881,7 +4871,6 @@ function renderDmg(){
     <datalist id="movelist">${ALL_MOVES.map(mv=>`<option value="${esc(mv)}">`).join('')}</datalist>
     <datalist id="abilitylist">${ALL_ABILITIES.map(a=>`<option value="${esc(a)}">`).join('')}</datalist>
     <div class="teamsrow">${teamCardHTML('ally')}${teamCardHTML('enemy')}</div>
-    <div id="matrixpane"></div>
     <div class="dmgtop">${slotHTML('a','Ally')}
     <div class="fieldbar">
       <div class="fieldbar-inner">
@@ -4950,48 +4939,6 @@ function renderDmg(){
   if(B.forme){g('b_search').value=B.forme;rebuildSetOptions('b',B);populateSlot('b',B);}
   updateResults();
 }
-// Lead matchup matrix: my team × opposing team. Each cell shows best-move % from
-// that pairing. Click a cell to load both slots and scroll back to the regular view.
-// Enemy source is fightTeam (transient) OR enemyTeam (persistent) — same UI shape.
-// User's manual open/close state for the matrix. Collapsed by default; every
-// re-render (chip click, forme change, updateResults tick) reuses this flag so
-// the panel doesn't spring open every time a slot changes.
-let matrixOpen = false;
-function renderMatrix(){
-  const el=g('matrixpane'); if(!el) return;
-  const enemyMons = fightTeam ? fightTeam.mons : (enemyTeam.length ? enemyTeam : null);
-  if(!myTeam.length || !enemyMons){ el.innerHTML=''; return; }
-  let html=`<details class="mxwrap"${matrixOpen?' open':''}><summary><strong>Matchup matrix</strong> <span class="small">${myTeam.length}×${enemyMons.length} · best move % · click any cell to load</span></summary>`;
-  html+=`<table class="mxgrid"><thead><tr><th></th>`;
-  enemyMons.forEach(b=>{html+=`<th>${esc(b.forme||b.name)}</th>`;});
-  html+=`</tr></thead><tbody>`;
-  myTeam.forEach((a,ai)=>{
-    html+=`<tr><th>${esc(a.forme)}</th>`;
-    enemyMons.forEach((b,bi)=>{
-      const aMon={...a, ev:a.ev||parseEVs(a.evs||''), boost:zeroBoost(), status:'ok', hpPct:100};
-      const bMon={...b, forme:b.forme||b.name, ev:b.ev||parseEVs(b.evs||''), boost:zeroBoost(), status:'ok', hpPct:100};
-      let best={pctHi:-1, pctLo:0, mv:'', isImmune:false};
-      (aMon.moves||[]).forEach(mv=>{
-        if(!DEX.moves[mv]?.power && !COMPUTED_BP_MOVES.has(mv)) return;
-        const r=calcDmg(aMon,mv,bMon,sideA,sideB, mv==='Beat Up'?{partyAtks:partyBaseAtks('A')}:undefined);
-        if(r && r.pctHi>best.pctHi){best={pctHi:r.pctHi, pctLo:r.pctLo, mv, isImmune:r.eff===0};}
-      });
-      if(best.pctHi<0){html+=`<td class="mxcell empty">—</td>`;return;}
-      const col=dmgColor(best.pctHi);
-      const ko = best.pctLo>=100 ? 'OHKO' : best.pctHi>=100 ? 'OHKO?' : '';
-      html+=`<td class="mxcell" style="color:${col};border-left:3px solid ${col}" data-ai="${ai}" data-bi="${bi}" title="${esc(best.mv)}: ${best.pctLo.toFixed(0)}–${best.pctHi.toFixed(0)}%">${best.pctHi.toFixed(0)}%${ko?`<div class="small">${ko}</div>`:''}</td>`;
-    });
-    html+=`</tr>`;
-  });
-  html+=`</tbody></table></details>`;
-  el.innerHTML=html;
-  el.querySelectorAll('.mxcell[data-ai]').forEach(c=>c.onclick=()=>{
-    loadIntoSlot('a',A,myTeam[+c.dataset.ai]);
-    loadIntoSlot('b',B,enemyMons[+c.dataset.bi]);
-  });
-  // Persist the user's open/close pick — <details> fires `toggle` on every change.
-  el.querySelector('.mxwrap')?.addEventListener('toggle', e => { matrixOpen = e.target.open; });
-}
 // (renderFightBar removed — fight-team chips now render inline inside slot B
 //  via slotHTML; see the ftmyrow branch there.)
 
@@ -5058,7 +5005,7 @@ function findFightThese(){
     // right structure for slot loading and Team Builder editing.
     return defaultSet(forme);
   });
-  // Persist so the calc's slot-B chip strip + matrix pick it up on renderDmg.
+  // Persist so the calc's slot-B chip strip picks it up on renderDmg.
   const raw=serializeShowdown(mons);
   enemyTeam=mons; enemyTeam.raw=raw;
   try{localStorage.setItem('vgc_enemyteam_raw',raw);}catch(e){}
@@ -7510,7 +7457,7 @@ function tpageview(path, title){                  // SPA pageview per view switc
 // for a hover-pausable auto-close countdown). Re-openable any time from the ? help menu (no auto-close
 // then). For the next release, edit WHATS_NEW and bump its id.
 const WHATS_NEW={
-  id:'reg-md-2026-12',
+  id:'reg-md-2026-12-teams',
   kicker:'Regulation M-D',
   title:'M-D is live in the Damage Calc',
   sub:'Every newly legal Pokémon, Mega and item is now in the Damage Calc and Team Builder.',
@@ -7546,7 +7493,9 @@ function openWhatsNew(auto){
     <span class="wn-kicker">✦ ${esc(W.kicker)}</span>
     <div class="wn-title" id="wn-title">${esc(W.title)}</div>
     <div class="wn-sub">${W.sub}</div>
-    <div class="wn-soon">⏳ <span><b>M-D teams: coming soon.</b> The archive updates 3× a week and will pick them up as soon as VGCPastes publishes them.</span></div>
+    ${(()=>{const n=TEAMS.filter(t=>t.reg===DEX.reg).length;return n
+      ? `<div class="wn-soon">✓ <span><b>${n.toLocaleString()} ${esc(DEX.reg)} teams are in the archive.</b> Their spreads now drive the calc's defaults; it updates 3× a week.</span></div>`
+      : `<div class="wn-soon">⏳ <span><b>${esc(DEX.reg)} teams: coming soon.</b> The archive updates 3× a week and will pick them up as soon as VGCPastes publishes them.</span></div>`;})()}
     <div class="wn-megas">${W.megas.map(f=>`<div class="wn-mega">${_wnHero(f)}<span>${esc(f.replace(/^(.*)-Mega$/,'Mega $1'))}</span></div>`).join('')}</div>
     <div class="wn-h">${W.mons.length} new Pokémon</div>
     <div class="wn-mons">${W.mons.map(_wnSprite).join('')}</div>
