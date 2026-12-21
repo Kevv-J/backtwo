@@ -1,21 +1,21 @@
 {
-  "generated_at_utc": "2026-12-18T17:00:09Z",
-  "build_sha": "3128033",
-  "build_date": "2026-12-18",
+  "generated_at_utc": "2026-12-21T01:48:38Z",
+  "build_sha": "8e9fae6",
+  "build_date": "2026-12-21",
   "scrape": {
-    "team_total": 3273,
+    "team_total": 3308,
     "by_reg": {
       "M-A": 1104,
       "M-B": 863,
       "M-C": 1037,
-      "M-D": 269
+      "M-D": 304
     },
-    "resolved_pastes": 3273,
+    "resolved_pastes": 3308,
     "resolve_rate": 1.0
   },
   "dex": {
     "forme_count": 373,
-    "move_count": 525,
+    "move_count": 526,
     "type_count": 18,
     "item_icon_count": 166,
     "learnset_species": 281,
