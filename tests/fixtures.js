@@ -21,6 +21,9 @@ export function mkMon(opts = {}) {
     hpPct: opts.hpPct ?? 100,
     faintedAllies: opts.faintedAllies ?? 0,
     timesHit: opts.timesHit ?? 0,
+    moveCond: opts.moveCond || {},
+    proteanType: opts.proteanType || '',
+    rivalry: opts.rivalry || '',
   };
 }
 

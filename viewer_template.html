@@ -495,6 +495,7 @@
   .counterstep .counter-mult{margin-left:8px;min-width:34px;text-align:left;font-family:'JetBrains Mono',ui-monospace,monospace;font-weight:700;font-size:12px;color:var(--def-color);font-variant-numeric:tabular-nums}
   /* Marvel Scale on/off toggle (counter-row variant — no +/- stepper) */
   .countertoggle .mstoggle{padding:2px 12px;border-radius:11px;border:1px solid var(--border);background:var(--secondary);color:var(--muted-foreground);cursor:pointer;font-family:'JetBrains Mono',ui-monospace,monospace;font-weight:700;font-size:11px;line-height:1.5}
+  .countersel{max-width:60%;padding:2px 6px;border-radius:6px;border:1px solid var(--border);background:var(--secondary);color:var(--foreground);font-family:'Inter',sans-serif;font-size:11px}
   .countertoggle .mstoggle:hover{border-color:var(--def-color);color:var(--foreground)}
   .countertoggle .mstoggle.on{background:var(--def-bg);border-color:var(--def-color);color:var(--def-color)}
   /* Choice Scarf ×1.5 chip in the Spe finals stat cell */
@@ -2337,7 +2338,7 @@ const ABILITY_DESC = {
   'Wind Power':'Charges Electric on being hit by wind (not modeled)',
   'Sap Sipper':'Immune to Grass; Atk +1 when hit by a Grass move',
   'Cursed Body':'30% to disable an attacker\'s move on contact (not modeled)',
-  'Weak Armor':'Def −1 / Speed +2 when hit by a physical move',
+  'Weak Armor':'Def −1 / Speed +2 when hit by a physical move (applied between hits of a multi-hit move)',
   'Justified':'Atk +1 when hit by a Dark move',
   'Anticipation':'Warns of dangerous moves on send-in (not modeled)',
   'Frisk':'Reveals opponent items on send-in (not modeled)',
@@ -2370,7 +2371,7 @@ const ABILITY_DESC = {
   'Toxic Boost':'Physical moves ×2 while poisoned (Champions buff; was ×1.5)',
   'Slow Start':'Atk + Speed halved for 5 turns after switch-in (toggle in the counter row)',
   'Special Order':'+1 SpA on switch-in (auto-applied; toggle in the counter row)',
-  'Water Compaction':'+2 Def after taking a Water hit (not modeled per-hit)',
+  'Water Compaction':'+2 Def after each Water hit (applied between hits of a multi-hit move)',
   'Commander':'Hides in an ally Dondozo: Dondozo gets +2 Atk/Def/SpA/SpD/Spe (toggle on Dondozo)',
   'Unaware':'Ignores the opponent\'s stat stages',
   'Battle Bond':'+1 Atk/SpA/Spe after a KO, once per battle (set the stages manually)',
@@ -2520,56 +2521,114 @@ const HP_USER_SCALE=new Set(['Water Spout','Eruption','Dragon Energy']);
 // null-power guards, so those guards must let this set through, else they render as
 // "status move (no damage)". (Gyro/Electro Ball, Counter, OHKO moves etc. stay
 // excluded — the engine has no BP formula for them.)
-const COMPUTED_BP_MOVES=new Set(['Beat Up','Low Kick','Grass Knot','Heavy Slam','Heat Crash','Reversal','Flail','Crush Grip','Hard Press']);
+const COMPUTED_BP_MOVES=new Set(['Beat Up','Low Kick','Grass Knot','Heavy Slam','Heat Crash','Reversal','Flail','Crush Grip','Hard Press',
+  'Electro Ball','Gyro Ball','Fling','Spit Up',
+  'Night Shade','Seismic Toss','Super Fang','Final Gambit','Endeavor']);
+// Damage that isn't computed from BP/stats at all — see the fixed-damage exit in calcDmg.
+const FIXED_DAMAGE_MOVES=new Set(['Night Shade','Seismic Toss','Super Fang','Final Gambit','Endeavor']);
+// Damaging moves the calc can't put a number on; the detail line says why.
+const UNCALC_NOTE={
+  'Counter':'returns 2× the physical damage the user just took',
+  'Mirror Coat':'returns 2× the special damage the user just took',
+  'Metal Burst':'returns 1.5× the damage the user just took',
+  'Comeuppance':'returns 1.5× the damage the user just took',
+  'Fissure':'one-hit KO if it lands','Guillotine':'one-hit KO if it lands',
+  'Horn Drill':'one-hit KO if it lands','Sheer Cold':'one-hit KO if it lands (fails on Ice types)',
+};
+const isDamaging=mv=>!!(DEX.moves[mv] && !UNCALC_NOTE[mv] && (DEX.moves[mv].power || COMPUTED_BP_MOVES.has(mv)));
+// Moves whose bonus depends on something the calc doesn't simulate (turn order,
+// last turn's failure, …). Each gets an on/off counter row, stored per move in
+// m.moveCond[move]. The ×2 ones double BP in effectiveBP; Aura Wheel changes type
+// and Dragon Darts changes hit count.
+const COND_MOVES={
+  'Stomping Tantrum':{x2:1,label:'Stomping Tantrum ×2',tip:"BP doubles if this Pokémon's last move failed or missed."},
+  'Temper Flare':{x2:1,label:'Temper Flare ×2',tip:"BP doubles if this Pokémon's last move failed or missed."},
+  'Round':{x2:1,label:'Round ×2',tip:'BP doubles if another Pokémon already used Round this turn.'},
+  'Lash Out':{x2:1,label:'Lash Out ×2',tip:'BP doubles if any of this Pokémon’s stats were lowered this turn (e.g. Intimidate).'},
+  'Avalanche':{x2:1,label:'Avalanche ×2',tip:'BP doubles if the target already damaged this Pokémon this turn.'},
+  'Payback':{x2:1,label:'Payback ×2',tip:'BP doubles if this Pokémon moves after the target.'},
+  'Assurance':{x2:1,label:'Assurance ×2',tip:'BP doubles if the target already took damage this turn.'},
+  'Fickle Beam':{x2:1,label:'Fickle Beam ×2 (30%)',tip:'30% chance to go all out and double its BP.'},
+  'Aura Wheel':{label:'Hangry Mode (Dark)',tip:'Hangry Morpeko’s Aura Wheel is Dark-type instead of Electric.'},
+  'Dragon Darts':{label:'Both darts on one target',tip:'In doubles each foe takes one dart. Both hit the same foe when its partner is gone, protected or immune.'},
+};
+// Same on/off rows, but keyed by the holder's ability.
+const COND_ABILITIES={
+  'Stakeout':{label:'Stakeout: target just switched in',tip:'Attack and Sp. Atk ×2 against a target that switched in this turn.'},
+  'Electromorphosis':{label:'Charged (Electromorphosis)',tip:'After being hit, this Pokémon’s next Electric move has double power.'},
+  'Plus':{label:'Plus/Minus ally active',tip:'Sp. Atk ×1.5 while an ally with Plus or Minus is on the field.'},
+  'Minus':{label:'Plus/Minus ally active',tip:'Sp. Atk ×1.5 while an ally with Plus or Minus is on the field.'},
+};
+const condOn=(m,move)=>!!(m && m.moveCond && m.moveCond[move]);
+// Fling BP by held item; every other flingable pool item is 10. Mega Stones can't be flung.
+const FLING_BP={'Iron Ball':130,'Hard Stone':100,'Quick Claw':80,'Assault Vest':80,'Weakness Policy':80,
+  'Dragon Fang':70,'Poison Barb':70,'Damp Rock':60,'Heat Rock':60,'Sharp Beak':50,'Icy Rock':40,
+  ...Object.fromEntries(['Black Belt','Black Glasses','Charcoal',"King's Rock",'Life Orb','Light Ball','Light Clay',
+    'Magnet','Metal Coat','Metronome','Miracle Seed','Mystic Water','Never-Melt Ice','Scope Lens','Shell Bell',
+    'Spell Tag','Twisted Spoon','Adrenaline Orb','Flame Orb','Toxic Orb','Mirror Herb'].map(i=>[i,30]))};
+// Defender abilities Mold Breaker attacks straight through (Showdown's `breakable` list).
+const MOLD_BREAKER_IGNORES=new Set(['Aura Guard', 'Armor Tail', 'Aroma Veil', 'Battle Armor', 'Big Pecks', 'Bulletproof', 'Clear Body', 'Contrary', 'Damp', 'Disguise', 'Dry Skin', 'Earth Eater', 'Eelevate', 'Filter', 'Flash Fire', 'Flower Veil', 'Fluffy', 'Friend Guard', 'Fur Coat', 'Grass Pelt', 'Guard Dog', 'Heatproof', 'Heavy Metal', 'Hyper Cutter', 'Illuminate', 'Immunity', 'Inner Focus', 'Insomnia', 'Keen Eye', 'Leaf Guard', 'Levitate', 'Light Metal', 'Lightning Rod', 'Limber', 'Magic Bounce', 'Magma Armor', 'Marvel Scale', 'Mirror Armor', 'Motor Drive', 'Multiscale', 'Oblivious', 'Overcoat', 'Own Tempo', 'Punk Rock', 'Purifying Salt', 'Queenly Majesty', 'Sand Veil', 'Sap Sipper', 'Shell Armor', 'Shield Dust', 'Snow Cloak', 'Solid Rock', 'Soundproof', 'Sticky Hold', 'Storm Drain', 'Sturdy', 'Sweet Veil', 'Tangled Feet', 'Telepathy', 'Thermal Exchange', 'Thick Fat', 'Unaware', 'Vital Spirit', 'Volt Absorb', 'Water Absorb', 'Water Bubble', 'Water Veil', 'White Smoke']);
+const isProtean=m=>!!m && (m.ability==='Protean'||m.ability==='Libero');
+// Held item as far as its EFFECT goes: nothing under Magic Room or with Klutz. The item
+// is still held (Knock Off, Acrobatics and Poltergeist check m.item directly).
+const itemOf=m=>(field.magicRoom||m.ability==='Klutz')?'':(m.item||'');
+// Current typing. Castform follows the weather; a Protean/Libero user can be pinned to
+// the type it changed into (m.proteanType: ''=ability still ready, 'base'=original types).
+function typesOf(m){
+  const base=DEX.formes[effectiveForme(m)]?.types||[];
+  if(isProtean(m) && m.proteanType && m.proteanType!=='base') return [m.proteanType];
+  if(m.ability==='Forecast' && baseOf(m.forme||'')==='Castform'){
+    const t={sun:'fire',harshsun:'fire',rain:'water',heavyrain:'water',snow:'ice'}[weather];
+    return [t||'normal'];
+  }
+  return base;
+}
+// Cloud Nine / Air Lock on either side switch weather's effects off. Runs fn with the
+// weather global blanked so every weather check in the engine agrees.
+function withActiveWeather(a,b,fn){
+  const off=[a,b].some(m=>m && (m.ability==='Cloud Nine'||m.ability==='Air Lock'));
+  if(!off || weather==='none') return fn();
+  const saved=weather; weather='none';
+  try{ return fn(); } finally{ weather=saved; }
+}
+// The defender as this attacker sees it: Mold Breaker blanks an ignorable ability.
+const seenBy=(atk,def)=>atk.ability==='Mold Breaker' && MOLD_BREAKER_IGNORES.has(def.ability) ? {...def,ability:''} : def;
+// Priority in play: Grassy Glide on Grassy Terrain, Gale Wings at full HP.
+function movePriority(move, atk){
+  let p=DEX.moves[move]?.priority||0;
+  if(move==='Grassy Glide' && field.terrain==='grassy' && isGrounded(atk)) p+=1;
+  if(atk.ability==='Gale Wings' && DEX.moves[move]?.type==='flying' && curHpOf(atk)>=(statsOf(atk)?.hp||1)) p+=1;
+  return p;
+}
+// Meteor Beam / Electro Shot raise SpA while charging, BEFORE they hit, so the hit is
+// always calculated with that stage. "Use" stores it, so the next one is calced from there.
+const CHARGE_SPA=new Set(['Meteor Beam','Electro Shot']);
+const chargeStage=(move,atk)=>CHARGE_SPA.has(move)?(atk.ability==='Contrary'?-1:atk.ability==='Simple'?2:1):0;
+const CRASH_MOVES=new Set(['High Jump Kick','Jump Kick','Axe Kick','Supercell Slam']);
+const EXPLOSIVE_MOVES=new Set(['Explosion','Self-Destruct','Misty Explosion','Mind Blown']);
+const ALWAYS_CRIT=new Set(['Flower Trick','Storm Throw','Frost Breath','Wicked Blow','Surging Strikes']);
+const IGNORES_DEF_STAGES=new Set(['Sacred Sword','Darkest Lariat']);
+const BREAKS_SCREENS=new Set(['Brick Break','Psychic Fangs','Raging Bull']);
+const SOLAR_MOVES=new Set(['Solar Beam','Solar Blade']);
+const RAGING_BULL_TYPE={'Tauros-Paldea-Combat':'fighting','Tauros-Paldea-Blaze':'fire','Tauros-Paldea-Aqua':'water'};
 // Moves whose BP scales with the TARGET's remaining HP: Crush Grip (Regigigas,
 // M-D) max 120, Hard Press max 100. BP = max(1, floor(max × hpPct / 100)).
 const HP_TARGET_SCALE={'Crush Grip':120,'Hard Press':100};
-// Sheer Force gets ×1.3 on damaging moves that have a REMOVABLE secondary
-// effect. PokéAPI doesn't surface that flag reliably, so curate the list of
-// VGC-common Sheer Force targets. Errata additions belong here as one-liners.
+// Sheer Force gets ×1.3 on damaging moves with a REMOVABLE secondary effect.
+// Showdown's `secondary`/`secondaries` data is in the dex, so derive the set from
+// it. The extras are moves Showdown flags for the boost without a data-only secondary.
 const SHEER_FORCE_MOVES=new Set([
-  // Fire
-  'Fire Blast','Flamethrower','Heat Wave','Fire Punch','Fire Fang','Blaze Kick','Fiery Dance','Ember',
-  'Sacred Fire','Overheat',
-  // Water
-  'Water Pulse','Muddy Water','Origin Pulse','Hydro Pump','Steam Eruption','Waterfall',
-  // Electric
-  'Thunderbolt','Thunder','Thunder Punch','Thunder Fang','Discharge','Volt Switch','Zap Cannon','Zing Zap',
-  // Ice
-  'Ice Beam','Blizzard','Ice Punch','Ice Fang','Icy Wind','Frost Breath','Powder Snow','Freeze-Dry',
-  // Poison
-  'Sludge Wave','Sludge Bomb','Poison Jab','Cross Poison','Gunk Shot','Sludge','Smog','Acid Spray',
-  // Ground
-  'Earth Power','Bulldoze','Mud Shot','Mud Slap','Bone Club','Magnitude',
-  // Rock
-  'Rock Slide','Rock Blast','Head Smash','Meteor Beam','Power Gem','Rock Tomb',
-  // Psychic
-  'Zen Headbutt','Psychic','Psybeam','Extrasensory','Psychic Fangs','Future Sight','Confusion','Mystical Fire',
-  // Bug
-  'Bug Buzz','Silver Wind','Signal Beam','Twineedle','Attack Order',
-  // Dark
-  'Dark Pulse','Bite','Crunch','Snarl','Assurance',
-  // Fighting
-  'Dire Claw','Close Combat','Focus Blast','Power-Up Punch','Sky Uppercut','Force Palm',
-  // Flying
-  'Air Slash','Aeroblast','Chatter','Gust','Twister','Wing Attack','Air Cutter',
-  // Steel
-  'Iron Head','Iron Tail','Steel Wing','Meteor Mash','Gyro Ball','Magnet Bomb','Metal Claw',
-  // Fairy
-  'Play Rough','Dazzling Gleam','Moonblast','Draining Kiss','Fairy Wind',
-  // Dragon
-  'Dragon Rush','Draco Meteor','Twister',
-  // Normal
-  'Body Slam','Headbutt','Extreme Speed','Facade','Stomp','Slam',
+  ...Object.keys(DEX?.moves||{}).filter(k=>{const v=DEX.moves[k];return v.category!=='status'&&(v.secondary||v.secondaries);}),
+  'Stone Axe','Ceaseless Edge','Electro Shot','Order Up',
 ]);
-// Reversal/Flail BP table (attacker's HP%; uses the FIRST row where hpPct ≤ threshold, else 20)
-const FLAIL_TABLE=[[1,200],[4,150],[10,100],[21,80],[35,40]];
+// Reversal/Flail BP by floor(48 × HP fraction): first row where that's ≤ the threshold, else 20.
+const FLAIL_TABLE=[[1,200],[4,150],[9,100],[16,80],[32,40]];
 // Recoil tables. RECOIL_DAMAGE is fraction of damage dealt — Rock Head and
 // Magic Guard prevent it. RECOIL_HP is fraction of attacker's max HP — only
 // Magic Guard prevents it (Rock Head doesn't help against these).
 const RECOIL_DAMAGE={
   'Brave Bird':1/3,'Wood Hammer':1/3,'Flare Blitz':1/3,'Volt Tackle':1/3,
-  'Double-Edge':1/3,'Submission':1/4,'Take Down':1/4,'Wild Charge':1/4,
+  'Double-Edge':1/3,'Wave Crash':1/3,'Submission':1/4,'Take Down':1/4,'Wild Charge':1/4,
   'Head Charge':1/4,'Head Smash':1/2,'Light of Ruin':1/2,
 };
 const RECOIL_HP={
@@ -2649,8 +2708,82 @@ function accuracyInfo(move, atk, def){
   return {always:false, base, eff, factors};
 }
 
-// Compute the effective BP for a move, accounting for HP%, status, and target-state doublers.
-function effectiveBP(move, atk, def){
+// The move as it actually resolves in this matchup: DEX data plus any per-battle
+// type / category / contact / spread change. Shared by calcDmg and the result UI.
+function moveInfo(move, atk, def){
+  const mv=_moveInfo(move,atk,def);
+  return mv && mv.contact && atk.ability==='Long Reach' ? {...mv,contact:false} : mv;
+}
+function _moveInfo(move, atk, def){
+  const mv=DEX.moves[move]; if(!mv) return null;
+  if(move==='Raging Bull'){const t=RAGING_BULL_TYPE[effectiveForme(atk)];return t?{...mv,type:t}:mv;}
+  if(move==='Aura Wheel') return condOn(atk,move)?{...mv,type:'dark'}:mv;
+  if(move==='Expanding Force') return field.terrain==='psychic'&&isGrounded(atk)?{...mv,spread:true}:mv;
+  if(move==='Shell Side Arm'){
+    // Physical (and contact) when Atk/Def beats SpA/SpD, stages included, items not.
+    const as=statsOf(atk), ds=statsOf(def); if(!as||!ds) return mv;
+    const st=(m,o,v,k)=>applyBoost(v,clampStage((m.boost?.[k]||0)+virtIntimStage(m,o,k)+virtSelfStage(m,k)));
+    const dmg=(a,d)=>Math.floor(Math.floor(22*90*a/d)/50);
+    return dmg(st(atk,def,as.atk,'atk'),st(def,atk,ds.def,'def'))>dmg(st(atk,def,as.spa,'spa'),st(def,atk,ds.spd,'spd'))
+      ?{...mv,category:'physical',contact:true}:mv;
+  }
+  return mv;
+}
+// Why a damaging move would do nothing here (not type immunity), or null.
+function moveFailReason(move, atk, def){
+  if(movePriority(move,atk)>0){
+    if(field.terrain==='psychic' && isGrounded(def)) return 'priority blocked by Psychic Terrain';
+    if(def.ability==='Armor Tail'||def.ability==='Queenly Majesty'||def.ability==='Dazzling') return `priority blocked by ${def.ability}`;
+  }
+  if(EXPLOSIVE_MOVES.has(move) && (def.ability==='Damp'||atk.ability==='Damp')) return 'blocked by Damp';
+  if(move==='Poltergeist' && !def.item) return 'target has no item';
+  if(move==='Steel Roller' && field.terrain==='none') return 'no terrain up';
+  if(move==='Fling'){
+    if(!atk.item) return 'user has no item';
+    if(!itemOf(atk)) return field.magicRoom?'Magic Room':'Klutz';
+    if(isStone(atk.item)) return 'Mega Stones can’t be flung';
+  }
+  if(move==='Endeavor' && curHpOf(atk)>=curHpOf(def)) return 'user’s HP isn’t below the target’s';
+  return null;
+}
+// Current HP from the % slider (the epsilon keeps a typed-in HP from flooring to one less).
+function curHpOf(m){return Math.max(1,Math.floor((statsOf(m)?.hp||1)*Math.max(0,Math.min(100,m.hpPct??100))/100+1e-6));}
+const hpFrac=m=>curHpOf(m)/(statsOf(m)?.hp||1);
+// Move-specific power changes that Showdown applies as a MODIFIER (chained with items
+// and abilities before one rounding) rather than as the move's base power.
+function moveBpMod(move, atk, def){
+  const aS=atk.status||'ok', dS=def.status||'ok';
+  if(move==='Facade' && ['brn','psn','tox','par'].includes(aS)) return 2;
+  if(move==='Venoshock' && (dS==='psn'||dS==='tox')) return 2;
+  if(move==='Brine' && hpFrac(def)<=0.5) return 2;
+  if((move==='Lash Out'||move==='Fickle Beam') && condOn(atk,move)) return 2;
+  // Expanding Force and Misty Explosion check the USER's grounding.
+  if(move==='Expanding Force' && field.terrain==='psychic' && isGrounded(atk)) return 1.5;
+  if(move==='Misty Explosion' && field.terrain==='misty' && isGrounded(atk)) return 1.5;
+  if(move==='Grav Apple' && field.gravity) return 1.5;
+  // Knock Off gets no boost when the item can't be removed (a mon's own Mega Stone).
+  if(move==='Knock Off' && def.item && !(isStone(def.item) && isMega(jsForme(baseOf(def.forme),def.item)))) return 1.5;
+  // Solar moves are halved in any weather but sun (Mega Sol's own moves act as in sun).
+  if(SOLAR_MOVES.has(move) && ['rain','heavyrain','sand','snow'].includes(weatherFor(atk))) return 0.5;
+  return 1;
+}
+// Weather as the attacker's own moves see it: Mega Sol always attacks as if in Sun.
+const weatherFor=atk=>atk.ability==='Mega Sol'?'sun':weather;
+// Power shown to the user: base power with the move's own modifier folded in.
+function effectiveBP(move, atk, def, atkSide, defSide){
+  return Math.floor(baseBP(move,atk,def,atkSide,defSide)*moveBpMod(move,atk,def));
+}
+// Stored Power / Power Trip: number of positive stat stages on the user.
+function positiveStages(m, other){
+  let n=0;
+  for(const k of ['atk','def','spa','spd','spe','acc','eva']){
+    const virt=(k==='acc'||k==='eva')?0:virtIntimStage(m,other,k)+virtSelfStage(m,k);
+    n+=Math.max(0,clampStage((m.boost?.[k]||0)+virt));
+  }
+  return n;
+}
+// Base power for a move before modifiers, accounting for HP%, status, and target-state doublers.
+function baseBP(move, atk, def, atkSide, defSide){
   const mv=DEX.moves[move];if(!mv)return 0;
   let bp=mv.power;
   // Status moves (null base power) short-circuit to 0 — EXCEPT the variable-BP set,
@@ -2658,10 +2791,23 @@ function effectiveBP(move, atk, def){
   // Heavy Slam/Heat Crash/Reversal/Flail). Beat Up carries null too but has no
   // formula here — calcDmg computes its per-strike BP and overrides this.
   if(!bp && !COMPUTED_BP_MOVES.has(move))return 0;
-  if(HP_USER_SCALE.has(move)) bp=Math.max(1,Math.floor(150*(atk.hpPct??100)/100));
-  if(HP_TARGET_SCALE[move]) bp=Math.max(1,Math.floor(HP_TARGET_SCALE[move]*(def.hpPct??100)/100));
+  if(FIXED_DAMAGE_MOVES.has(move)) return 0;
+  if(move==='Electro Ball'||move==='Gyro Ball'){
+    const sA=effSpeed(atk,atkSide)||0, sD=effSpeed(def,defSide)||0;
+    if(move==='Electro Ball') return sD?[40,60,80,120,150][Math.min(4,Math.floor(sA/sD))]:40;
+    return sA?Math.min(150,Math.floor(25*sD/sA)+1):1;
+  }
+  if(move==='Fling') bp=FLING_BP[atk.item]||10;
+  if(move==='Spit Up') bp=100*Math.max(1,Math.min(3,atk.stockpile||1));
+  if(move==='Stored Power'||move==='Power Trip') bp=20+20*positiveStages(atk,def);
+  if(HP_USER_SCALE.has(move)) bp=Math.max(1,Math.floor(150*hpFrac(atk)));
+  if(HP_TARGET_SCALE[move]) {
+    // Showdown's fixed-point rounding.
+    const f=100*Math.floor(hpFrac(def)*4096);
+    bp=Math.floor(Math.floor((HP_TARGET_SCALE[move]*f+2047)/4096)/100)||1;
+  }
   if(move==='Reversal'||move==='Flail'){
-    const h=atk.hpPct??100;let found=20;
+    const h=Math.floor(48*hpFrac(atk)+1e-9);let found=20;
     for(const[t,p] of FLAIL_TABLE){if(h<=t){found=p;break;}}
     bp=found;
   }
@@ -2678,10 +2824,12 @@ function effectiveBP(move, atk, def){
   }
   // Weather Ball: base 50 → 100 BP when any weather is active (type shift
   // happens in calcDmg above; here we only handle the BP doubling).
-  if(move==='Weather Ball' && weather!=='none') bp*=2;
+  if(move==='Weather Ball' && weatherFor(atk)!=='none') bp*=2;
   // Terrain Pulse: 50 → 100 BP when a terrain is up AND the user is grounded
   // (type shift happens in calcDmg alongside Weather Ball's).
   if(move==='Terrain Pulse' && field.terrain && field.terrain!=='none' && isGrounded(atk)) bp*=2;
+  // Rising Voltage checks the TARGET's grounding (the ×1.3 terrain boost stacks in calcDmg).
+  if(move==='Rising Voltage' && field.terrain==='electric' && isGrounded(def)) bp*=2;
   // Weight-based moves. Heavy Metal / Light Metal modify the mon's OWN weight
   // (Aggron/Copperajah Heavy Metal → 2×; Klefki/Scream Tail Light Metal → 0.5×).
   const monWeight=(mon)=>{
@@ -2693,11 +2841,11 @@ function effectiveBP(move, atk, def){
   // Low Kick / Grass Knot: 20 → 120 BP based on target's effective weight
   if(move==='Low Kick'||move==='Grass Knot'){
     const w=monWeight(def);
-    if(w<=10) bp=20;
-    else if(w<=25) bp=40;
-    else if(w<=50) bp=60;
-    else if(w<=100) bp=80;
-    else if(w<=200) bp=100;
+    if(w<10) bp=20;
+    else if(w<25) bp=40;
+    else if(w<50) bp=60;
+    else if(w<100) bp=80;
+    else if(w<200) bp=100;
     else bp=120;
   }
   // Heavy Slam / Heat Crash: 40 → 120 BP based on attacker/target weight ratio
@@ -2715,21 +2863,13 @@ function effectiveBP(move, atk, def){
   }
   // Power doublers
   const dStatus=def.status||'ok';
-  if(move==='Hex' && dStatus!=='ok') bp*=2;
-  if(move==='Venoshock' && (dStatus==='psn'||dStatus==='tox')) bp*=2;
-  if(move==='Brine' && (def.hpPct??100)<=50) bp*=2;
+  if((move==='Hex'||move==='Infernal Parade') && dStatus!=='ok') bp*=2;
+  if(move==='Barb Barrage' && (dStatus==='psn'||dStatus==='tox')) bp*=2;
   if(move==='Wake-Up Slap' && dStatus==='slp') bp*=2;
   if(move==='Smelling Salts' && dStatus==='par') bp*=2;
-  if(move==='Assurance' && def.hpPct!=null && def.hpPct<100) bp*=2; // approximation: target already damaged this turn
-  // Facade: 2× when the USER is burned / poisoned / paralysed (checks the
-  // attacker's status, not the target's). Also ignores burn's Atk cut — see
-  // the `move!=='Facade'` guard on burnedAtk in calcDmg.
-  const aStatus=atk.status||'ok';
-  if(move==='Facade' && (aStatus==='brn'||aStatus==='psn'||aStatus==='tox'||aStatus==='par')) bp*=2;
-  if(move==='Avalanche' || move==='Revenge') {/* would need turn order; skip */}
+  if(COND_MOVES[move]?.x2 && !['Lash Out','Fickle Beam'].includes(move) && condOn(atk,move)) bp*=2;
   // Item-conditional moves
   if(move==='Acrobatics' && !atk.item) bp*=2;
-  if(move==='Knock Off' && def.item) bp=Math.floor(bp*1.5);
   return bp;
 }
 const INTIMIDATE_IMMUNE=new Set(['Clear Body','Full Metal Body','White Smoke','Hyper Cutter','Inner Focus','Scrappy','Own Tempo','Oblivious']);
@@ -2756,7 +2896,7 @@ function virtSelfStage(m, k){
 const clampStage=v=>Math.max(-6,Math.min(6,v));
 function virtIntimStage(m, other, k){
   if(!m || other?.ability!=='Intimidate' || INTIMIDATE_IMMUNE.has(m.ability||''))return 0;
-  if(k==='atk')return m.ability==='Defiant'?1:-1;
+  if(k==='atk')return (m.ability==='Defiant'||m.ability==='Contrary'||m.ability==='Guard Dog')?1:-1;
   if(k==='spa'&&m.ability==='Competitive')return 2;
   return 0;
 }
@@ -2913,15 +3053,15 @@ function newMon(){return{forme:'',item:'',ability:'',nature:'Serious',ev:zeroEV(
 function statsOf(m){const f=effectiveForme(m);return f?statline(f,m.ev,m.nature):null;}
 // Grounded check: defender takes terrain effects only if grounded. Flying type
 // or Levitate ability mean ungrounded (unless Gravity overrides them).
-function isGrounded(mon){const types=DEX.formes[mon.forme]?.types||[];
+function isGrounded(mon){const types=typesOf(mon);
   if(field.gravity)return true;
   // Iron Ball forces ground contact — overrides Levitate + Flying type, but
   // still suppressed under Magic Room. Checked BEFORE the Flying / Levitate
   // exits so it beats both.
-  if(mon.item==='Iron Ball' && !field.magicRoom)return true;
+  if(itemOf(mon)==='Iron Ball')return true;
   if(types.includes('flying'))return false;
   if(mon.ability==='Levitate' || mon.ability==='Eelevate')return false;
-  if(mon.item==='Air Balloon')return false;
+  if(itemOf(mon)==='Air Balloon')return false;
   return true;}
 // Known Showdown metadata prefixes we ignore. Champions is IVs-max / L50 always,
 // no Tera, so IV/Level/Tera/Happiness/Shiny lines carry no state — but they must
@@ -3146,26 +3286,28 @@ const FP_ONE = 4096;
 function M(x){return Math.round(x * FP_ONE);}  // 1.5 → 6144, 1.3 → 5325 …
 function chainMod(a, b){return b===FP_ONE ? a : ((a * b + 2048) >> 12);}
 function applyMod(value, mod){return mod===FP_ONE ? value : pokeRound(value * mod / FP_ONE);}
-// one damage roll, in Showdown's modifier order: spread (pre-random) → random
-// → STAB → type → item. eff===0 short-circuits to an immunity.
-function oneRoll(base,roll,spreadMod,stab,eff,itemMod){
+// One damage roll. `base` already includes spread, weather and crit (see calcDmg):
+// random → STAB → type → burn → final modifiers. eff===0 short-circuits to an immunity.
+function oneRoll(base,roll,stab,eff,burned,finalMod){
   if(eff===0)return 0;
-  let d=base;
-  if(spreadMod!==1)d=pokeRound(d*spreadMod);
-  d=Math.floor(d*roll/100);
+  let d=Math.floor(base*roll/100);
   if(stab!==1)d=pokeRound(d*stab);
   d=Math.floor(d*eff);
-  // itemMod is now a 4096-based fixed-point chain from calcDmg.
-  if(itemMod!==FP_ONE)d=applyMod(d,itemMod);
-  return Math.max(1,d);
+  if(burned)d=Math.floor(d/2);
+  return Math.max(1,applyMod(Math.max(1,d),finalMod));
 }
 // "atkSide" / "defSide" pass the per-side field effects (sideA when atk=A, etc.).
 function calcDmg(atk,move,def,atkSide,defSide,opts){
-  const mv=DEX.moves[move];if(!mv||(!mv.power && !COMPUTED_BP_MOVES.has(move)))return null;
+  return withActiveWeather(atk,def,()=>_calcDmg(atk,move,seenBy(atk,def),atkSide,defSide,opts));
+}
+function _calcDmg(atk,move,def,atkSide,defSide,opts){
+  if(!isDamaging(move))return null;
+  const mv=moveInfo(move,atk,def);
   const as=statsOf(atk),ds=statsOf(def);if(!as||!ds)return null;
   // Effective BP (HP%-scaled moves, status/HP doublers). Used in place of mv.power throughout.
-  let bp=effectiveBP(move,atk,def);
   atkSide=atkSide||newSide();defSide=defSide||newSide();
+  // rawBp feeds the formula (modifiers are chained on later); bp is what the UI shows.
+  let bp=effectiveBP(move,atk,def,atkSide,defSide), rawBp=baseBP(move,atk,def,atkSide,defSide);
   // Beat Up: one strike per HEALTHY participant. Champions is bring-of-4, so the
   // count caps at 4; atk.beatup is a manual 1–4 counter (like Rage Fist's, since
   // teammates' live status/faint isn't simulated), default 4. Each strike's BP is
@@ -3182,20 +3324,25 @@ function calcDmg(atk,move,def,atkSide,defSide,opts){
     const n=Math.max(1, Math.min(4, atk.beatup??4));
     const atks=[]; for(let i=0;i<n;i++) atks.push(party[i]??own);
     bpListBeatUp=atks.map(a=>Math.max(1, 5+Math.floor(a/10)));
-    bp=bpListBeatUp[0];
+    bp=rawBp=bpListBeatUp[0];
   }
   const phys=mv.category==='physical';
   // Type-changing -ate abilities (Pixilate/Aerilate/Refrigerate/Galvanize): Normal moves change type + 1.2x
   let moveType=mv.type;let ateMul=1;
-  if(mv.type==='normal' && ATE_TYPE[atk.ability]){moveType=ATE_TYPE[atk.ability];ateMul=1.2;}
+  // Weather Ball / Terrain Pulse set their own type and are never converted.
+  const ownType=move==='Weather Ball'||move==='Terrain Pulse';
+  if(mv.type==='normal' && ATE_TYPE[atk.ability] && !ownType){moveType=ATE_TYPE[atk.ability];ateMul=1.2;}
+  // Liquid Voice: sound moves become Water, with no power boost.
+  if(atk.ability==='Liquid Voice' && mv.sound) moveType='water';
   // Weather Ball changes type based on active weather (extremes count too).
   // Base BP 50 → 100 when weather is up. -ate abilities don't stack with
   // this because Weather Ball's type shift is applied here, not via bp.
+  const wx=weatherFor(atk), sunny=wx==='sun'||wx==='harshsun', rainy=wx==='rain'||wx==='heavyrain';
   if(move==='Weather Ball'){
-    if(weather==='sun'||weather==='harshsun') moveType='fire';
-    else if(weather==='rain'||weather==='heavyrain') moveType='water';
-    else if(weather==='sand') moveType='rock';
-    else if(weather==='snow') moveType='ice';
+    if(sunny) moveType='fire';
+    else if(rainy) moveType='water';
+    else if(wx==='sand') moveType='rock';
+    else if(wx==='snow') moveType='ice';
   }
   // Terrain Pulse takes the terrain's type for a grounded user; the terrain's
   // own ×1.3 boost then applies via the normal terrain check below.
@@ -3203,12 +3350,12 @@ function calcDmg(atk,move,def,atkSide,defSide,opts){
     const tt={electric:'electric',grassy:'grass',psychic:'psychic',misty:'fairy'}[field.terrain];
     if(tt) moveType=tt;
   }
-  const aT=DEX.formes[effectiveForme(atk)]?.types||[], dT=DEX.formes[effectiveForme(def)]?.types||[];
-  // Magic Room disables held items
-  const aItem=field.magicRoom?'':atk.item, dItem=field.magicRoom?'':def.item;
+  const aT=typesOf(atk), dT=typesOf(def);
+  // Magic Room and Klutz disable held items
+  const aItem=itemOf(atk), dItem=itemOf(def);
   // CRIT: ignore defender's positive boosts to Def/SpD, and attacker's negative boosts to Atk/SpA.
   // Crit-immune defender abilities short-circuit the bonus to 1× (we still allow crit dmg ×1.5 unless immune).
-  const critAttempt=!!atkSide.crit;
+  const critAttempt=!!atkSide.crit||ALWAYS_CRIT.has(move)||(atk.ability==='Merciless' && (def.status==='psn'||def.status==='tox'));
   const defCritImmune=(def.ability==='Shell Armor'||def.ability==='Battle Armor');
   const isCrit=critAttempt && !defCritImmune;
   // Foul Play uses the TARGET's Attack stat + target's Atk boosts (Dark move
@@ -3252,70 +3399,154 @@ function calcDmg(atk,move,def,atkSide,defSide,opts){
     // (phys→atk, special→spa) is the one that shifts. See virtIntimStage.
     aB += virtIntimStage(atk, def, aBoostKey);
   }
+  // Foul Play reads the TARGET's Atk stage, which the user's own Intimidate lowers.
+  if(isFoulPlay && atk.ability==='Intimidate' && !INTIMIDATE_IMMUNE.has(def.ability)){
+    intimidate=true; aB += virtIntimStage(def, atk, 'atk');
+  }
+  if(aBoostKey==='spa') aB += chargeStage(move,atk);
   aB = clampStage(aB + virtSelfStage(isFoulPlay?def:atk, aBoostKey));
   dB = clampStage(dB + virtSelfStage(def, dBoostKey));
   // Unaware (Dondozo, Clefable…): the holder ignores the OPPONENT's stat stages —
   // as defender it ignores the attacker's offensive stage, as attacker the target's
   // defensive stage. Foul Play reads the target's own Atk stage, so it's untouched.
   if(def.ability==='Unaware' && !isFoulPlay) aB=0;
-  if(atk.ability==='Unaware') dB=0;
-  if(isCrit){if(aB<0)aB=0;if(dB>0)dB=0;}
-  Aa=applyBoost(Aa,aB); D=applyBoost(D,dB);
-  // For Foul Play we're computing the DEFENDER's effective Atk. Ability, item,
-  // side (Flower Gift), and status modifiers must all read from the defender —
-  // the attacker's Huge Power / Choice Band / Guts / burn do NOT apply, and
-  // the DEFENDER's do. (Bulbapedia: "Attack modifiers from abilities, items,
-  // and stat stages of the defending Pokémon are used … not those of the
-  // attacking Pokémon.")
-  const aSrc     = isFoulPlay ? def      : atk;
-  const aItemSrc = isFoulPlay ? dItem    : aItem;
-  const aSideSrc = isFoulPlay ? defSide  : atkSide;
-  if(phys && (aSrc.ability==='Huge Power'||aSrc.ability==='Pure Power')) Aa*=2;
-  // Hustle: physical Attack ×1.5 (its −20% physical accuracy shows on the result line).
-  if(phys && aSrc.ability==='Hustle') Aa=Math.floor(Aa*1.5);
-  // Light Ball: doubles Pikachu's Attack and Sp. Atk (Aa is whichever the move reads).
-  if(aItemSrc==='Light Ball' && (aSrc.forme||'').startsWith('Pikachu')) Aa*=2;
-  if(!phys && aSrc.ability==='Solar Power' && (weather==='sun'||weather==='harshsun')) Aa=Math.floor(Aa*1.5);
-  // Guts: +50% Atk if burned (and ignores burn's halving). Facade also ignores
-  // the burn Atk-cut (its 2× BP is handled in effectiveBP).
-  const burnedAtk=(aSrc.status==='brn'&&phys&&aSrc.ability!=='Guts'&&move!=='Facade');
-  if(aSrc.status==='brn'&&phys&&aSrc.ability==='Guts') Aa=Math.floor(Aa*1.5);
-  // Slow Start (Regigigas): Atk halved for its first 5 turns. Default on; the
-  // counter-row toggle (m.slowStartOff) turns it off once the 5 turns are up.
-  if(phys && aSrc.ability==='Slow Start' && !aSrc.slowStartOff) Aa=Math.floor(Aa*0.5);
-  // Flash Fire boost (M-D: persists through Mega Evolution — Heatran → Mega
-  // Heatran keeps it). Manual toggle (atk.flashFire) = "absorbed a Fire move".
-  if(atk.flashFire && moveType==='fire' && !isFoulPlay) Aa=Math.floor(Aa*1.5);
-  // Flower Gift on the Atk-owner's side in Sun: +50% Atk
-  if(phys && aSideSrc.flowerGift && (weather==='sun'||weather==='harshsun')) Aa=Math.floor(Aa*1.5);
-  // items on stats (skipped under Magic Room)
-  if(aItemSrc==='Choice Band'&&phys)Aa=Math.floor(Aa*1.5);
-  if(aItemSrc==='Choice Specs'&&!phys)Aa=Math.floor(Aa*1.5);
-  // Defender-side item/ability gates: use `defReadsPhys` so Psyshock's Def-read
-  // path skips SpD-boosters (Assault Vest, Ice Scales, sun-SpD Flower Gift,
-  // sand-SpD-boost for Rock types) and picks up Def-boosters (Fur Coat, snow-Def).
-  if(dItem==='Assault Vest'&&!defReadsPhys)D=Math.floor(D*1.5);
-  if(dItem==='Eviolite')D=Math.floor(D*1.5);
-  if(defReadsPhys && def.ability==='Fur Coat') D=Math.floor(D*2);
-  // Marvel Scale: physical Def ×1.5 while the defender holds a major status.
-  // Gated solely by def.marvelScale — the on-screen toggle is the source of
-  // truth (auto-enabled when a status is set, but user-overridable, like the
-  // Rage Fist counter). Physical side only — never boosts SpD.
-  if(defReadsPhys && def.ability==='Marvel Scale' && def.marvelScale) D=Math.floor(D*1.5);
-  if(!defReadsPhys && def.ability==='Ice Scales') D=Math.floor(D*2);
-  if(!defReadsPhys && defSide.flowerGift && (weather==='sun'||weather==='harshsun')) D=Math.floor(D*1.5);
-  if(!defReadsPhys && weather==='sand' && dT.includes('rock')) D=Math.floor(D*1.5);
-  if(defReadsPhys && weather==='snow' && dT.includes('ice')) D=Math.floor(D*1.5);
-  const baseFor=p=>Math.floor(Math.floor(Math.floor(22*p*Aa/D)/50))+2;
-  const base=baseFor(bp);
+  if(isCrit && aB<0) aB=0;
+  Aa=applyBoost(Aa,aB);
+  // Foul Play borrows only the target's Attack stat and stages. Every modifier — items,
+  // abilities, burn, side effects — is still the USER's, as in Showdown.
+  // ── Stage 1: Attack and Defense modifiers. Each stat chains its modifiers in
+  // 4096 fixed point and rounds ONCE, as Showdown does.
+  const fieldSun=weather==='sun'||weather==='harshsun';
+  const chain=mods=>mods.reduce((a,b)=>chainMod(a,b),FP_ONE);
+  const burnedAtk=(atk.status==='brn'&&phys&&atk.ability!=='Guts'&&move!=='Facade');
+  // Hustle rounds on its own first (its −20% physical accuracy shows on the result line).
+  if(phys && atk.ability==='Hustle') Aa=pokeRound(Aa*1.5);
+  const at=[];
+  if(condOn(atk,'Stakeout') && atk.ability==='Stakeout') at.push(M(2));
+  if(!phys && (atk.ability==='Plus'||atk.ability==='Minus') && condOn(atk,atk.ability)) at.push(M(1.5));
+  // Slow Start (Regigigas): on by default; m.slowStartOff turns it off after 5 turns.
+  if(phys && atk.ability==='Slow Start' && !atk.slowStartOff) at.push(M(0.5));
+  if(!phys && atk.ability==='Solar Power' && fieldSun) at.push(M(1.5));
+  // Guts: any major status (and it ignores burn's halving, above).
+  if(phys && atk.ability==='Guts' && atk.status && atk.status!=='ok') at.push(M(1.5));
+  // Pinch abilities (Overgrow/Blaze/Torrent/Swarm) at ≤1/3 HP.
+  if(PINCH_ABILITY[atk.ability]===moveType && curHpOf(atk)<=as.hp/3) at.push(M(1.5));
+  // Flash Fire boost (M-D: persists through Mega Evolution). Manual toggle.
+  if(atk.flashFire && moveType==='fire') at.push(M(1.5));
+  // Own-type signature abilities.
+  if((atk.ability==='Steelworker' && moveType==='steel') ||
+     ((atk.ability==='Dragon’s Maw'||atk.ability==='Dragons Maw'||atk.ability==="Dragon's Maw") && moveType==='dragon') ||
+     (atk.ability==='Rocky Payload' && moveType==='rock') ||
+     (atk.ability==='Fire Mane' && moveType==='fire')) at.push(M(1.5));
+  // Transistor is ×1.3 since Gen 9 — Champions keeps that value.
+  if(atk.ability==='Transistor' && moveType==='electric') at.push(5325);
+  if(atk.ability==='Water Bubble' && moveType==='water') at.push(M(2));
+  if(phys && (atk.ability==='Huge Power'||atk.ability==='Pure Power')) at.push(M(2));
+  if(phys && atkSide.flowerGift && fieldSun) at.push(M(1.5));
+  // Defender abilities that cut the incoming attacking stat.
+  if((def.ability==='Thick Fat' && (moveType==='fire'||moveType==='ice')) ||
+     (def.ability==='Water Bubble' && moveType==='fire') ||
+     (def.ability==='Purifying Salt' && moveType==='ghost') ||
+     (def.ability==='Heatproof' && moveType==='fire')) at.push(M(0.5));
+  // Ruin abilities (prep only — not currently legal): −25% to everyone else's stat.
+  if((def.ability==='Tablets of Ruin' && phys && atk.ability!=='Tablets of Ruin') ||
+     (def.ability==='Vessel of Ruin' && !phys && atk.ability!=='Vessel of Ruin')) at.push(M(0.75));
+  // Protosynthesis / Quark Drive (prep only): modeled as boosting the stat in use.
+  const protoOn=m=>(m.ability==='Protosynthesis' && (fieldSun||m.item==='Booster Energy'))
+                || (m.ability==='Quark Drive' && (field.terrain==='electric'||m.item==='Booster Energy'));
+  if(protoOn(atk)) at.push(5325);
+  // Items on stats (aItem/dItem are blank under Magic Room or Klutz).
+  if(aItem==='Light Ball' && (atk.forme||'').startsWith('Pikachu')) at.push(M(2));
+  if((aItem==='Choice Band' && phys)||(aItem==='Choice Specs' && !phys)) at.push(M(1.5));
+  Aa=Math.max(1,applyMod(Aa,chain(at)));
+  // Defense. `defReadsPhys` so Psyshock skips SpD boosters and picks up Def ones.
+  const df=[];
+  // Marvel Scale: gated solely by def.marvelScale — the on-screen toggle is the source
+  // of truth (auto-enabled by a status, user-overridable). Never boosts SpD.
+  if(defReadsPhys && def.ability==='Marvel Scale' && def.marvelScale) df.push(M(1.5));
+  if(!defReadsPhys && defSide.flowerGift && fieldSun) df.push(M(1.5));
+  if(defReadsPhys && def.ability==='Fur Coat') df.push(M(2));
+  if((atk.ability==='Sword of Ruin' && defReadsPhys && def.ability!=='Sword of Ruin') ||
+     (atk.ability==='Beads of Ruin' && !defReadsPhys && def.ability!=='Beads of Ruin')) df.push(M(0.75));
+  if(defReadsPhys && def.ability==='Grass Pelt' && field.terrain==='grassy') df.push(M(1.5));
+  if(protoOn(def)) df.push(5324);
+  if(dItem==='Eviolite' || (dItem==='Assault Vest' && !defReadsPhys)) df.push(M(1.5));
+  const dfChain=chain(df), D0=D;
+  // Defense when hit number `hitNo` (0-based) lands. Stamina, Weak Armor and Water
+  // Compaction change the Def stage after every hit of a multi-hit move.
+  const perHitDef=dBoostKey!=='def'?0
+    :def.ability==='Stamina'?1:def.ability==='Weak Armor'?-1
+    :(def.ability==='Water Compaction'&&moveType==='water')?2:0;
+  const herbSaves=perHitDef<0 && dItem==='White Herb' && dB===0;   // undoes the first drop
+  const defFor=hitNo=>{
+    let st=dB;
+    for(let i=0;i<hitNo;i++) if(!(herbSaves && i===0)) st=clampStage(st+perHitDef);
+    if(atk.ability==='Unaware' || IGNORES_DEF_STAGES.has(move) || (isCrit && st>0)) st=0;
+    let v=applyBoost(D0,st);
+    // Sand/snow round on their own first; Mega Sol's attacks ignore them.
+    if(!defReadsPhys && wx==='sand' && dT.includes('rock')) v=pokeRound(v*1.5);
+    if(defReadsPhys && wx==='snow' && dT.includes('ice')) v=pokeRound(v*1.5);
+    return Math.max(1,applyMod(v,dfChain));
+  };
+
+  // ── Stage 2: base-power modifiers, chained in Showdown's order and rounded once.
+  const aGround=isGrounded(atk), dGround=isGrounded(def);
+  const bpModsFor=p0=>{
+    const b=[M(moveBpMod(move,atk,def))];
+    if(atkSide.helpingHand) b.push(M(1.5));
+    // Terrain boosts a grounded attacker; Misty halves Dragon, Grassy halves quakes, vs a grounded target.
+    if(aGround && ((field.terrain==='electric' && moveType==='electric') ||
+       (field.terrain==='grassy' && moveType==='grass') || (field.terrain==='psychic' && moveType==='psychic'))) b.push(5325);
+    if(dGround && ((field.terrain==='misty' && moveType==='dragon') ||
+       (field.terrain==='grassy' && ['Earthquake','Magnitude','Bulldoze'].includes(move)))) b.push(M(0.5));
+    if((atk.ability==='Technician' && p0<=60) || (atk.ability==='Mega Launcher' && mv.pulse) ||
+       (atk.ability==='Strong Jaw' && mv.bite) || (atk.ability==='Sharpness' && mv.slicing) ||
+       ((atk.ability==='Steely Spirit'||atkSide.steelySpirit) && moveType==='steel')) b.push(M(1.5));
+    if(atk.ability==='Electromorphosis' && condOn(atk,'Electromorphosis') && moveType==='electric') b.push(M(2));
+    // Toxic Boost (Champions M-D buff): physical moves ×2 while poisoned (was ×1.5).
+    if(atk.ability==='Toxic Boost' && (atk.status==='psn'||atk.status==='tox') && phys) b.push(M(2));
+    // Fairy Aura is a FIELD aura (not per-side): it powers both sides' Fairy moves.
+    if(moveType==='fairy' && field.fairyAura) b.push(5448);
+    // Analytic is a manual toggle (turn order isn't simulated).
+    if((atk.ability==='Sheer Force' && SHEER_FORCE_MOVES.has(move)) ||
+       (atk.ability==='Sand Force' && weather==='sand' && ['rock','ground','steel'].includes(moveType)) ||
+       (atk.ability==='Analytic' && atk.analytic) ||
+       (atk.ability==='Tough Claws' && mv.contact) || (atk.ability==='Punk Rock' && mv.sound)) b.push(5325);
+    if(atkSide.battery && !phys) b.push(5325);
+    if(atkSide.powerSpot) b.push(5325);
+    if(atk.ability==='Rivalry' && atk.rivalry) b.push(M(atk.rivalry==='same'?1.25:0.75));
+    if(ateMul!==1) b.push(4915);
+    if((atk.ability==='Iron Fist' && mv.punch) ||
+       (atk.ability==='Reckless' && (RECOIL_DAMAGE[move]||CRASH_MOVES.has(move)))) b.push(4915);
+    if(def.ability==='Dry Skin' && moveType==='fire') b.push(M(1.25));
+    // Supreme Overlord: +10% per fainted teammate (cap 5), same counter as Last Respects.
+    if(atk.ability==='Supreme Overlord') b.push([4096,4506,4915,5325,5734,6144][Math.max(0,Math.min(5,atk.faintedAllies||0))]);
+    if(ITEM_TYPE_BOOST[aItem]===moveType) b.push(4915);
+    else if((aItem==='Muscle Band' && phys)||(aItem==='Wise Glasses' && !phys)) b.push(4505);
+    return chain(b);
+  };
+  // ── Stage 3: base damage, then spread → Parental Bond child → weather → crit.
+  const baseFor=(p0,spread,child,hitNo=0)=>{
+    const p=Math.max(1,applyMod(p0,bpModsFor(p0)));
+    let d=Math.floor(Math.floor(Math.floor(22*p*Aa/defFor(hitNo))/50))+2;
+    if(spread) d=pokeRound(d*0.75);
+    if(child) d=pokeRound(d*0.25);
+    if((sunny && moveType==='fire')||(rainy && moveType==='water')) d=pokeRound(d*1.5);
+    else if((wx==='sun' && moveType==='water')||(wx==='rain' && moveType==='fire')) d=pokeRound(d*0.5);
+    if(isCrit) d=Math.floor(d*1.5);
+    return d;
+  };
   // multi-hit: how many hits to compute (1 if not multi-hit)
   let hits = bpListBeatUp ? bpListBeatUp.length : hitsOf(move, atk.ability);
-  let bpList = bpListBeatUp || ESCALATING_BP[move] || (hits>1?Array(hits).fill(bp):[bp]);
+  // Dragon Darts sends one dart at each foe in doubles unless both are aimed at one.
+  if(move==='Dragon Darts' && doubles && !condOn(atk,move)) hits=1;
+  let bpList = bpListBeatUp || ESCALATING_BP[move] || (hits>1?Array(hits).fill(rawBp):[rawBp]);
   // Parental Bond (Mega Kangaskhan): single-target damaging moves hit twice.
-  // Hit 2 has 25% BP. Doesn't stack with existing multi-hit / spread moves.
-  if(atk.ability==='Parental Bond' && hits===1 && !mv.spread && mv.power){
-    hits=2;
-    bpList=[bp, Math.max(1, Math.floor(bp*0.25))];
+  // Hit 2 deals 25% of the base damage. Doesn't stack with existing multi-hit / spread moves.
+  let parental=false;
+  if(atk.ability==='Parental Bond' && hits===1 && !mv.spread){
+    hits=2;parental=true;
+    bpList=[rawBp, rawBp];
   }
   // Loaded Dice (item): variable multi-hit floors at 4 hits. Population Bomb
   // shifts from 3 (our default) to 4; Bullet Seed / Rock Blast / Icicle Spear
@@ -3323,7 +3554,7 @@ function calcDmg(atk,move,def,atkSide,defSide,opts){
   // multi-hit (mv.minHits < mv.maxHits) — moves with fixed hit count ignore.
   if(aItem==='Loaded Dice' && mv.minHits && mv.maxHits && mv.minHits < mv.maxHits && atk.ability!=='Skill Link'){
     const floored = Math.max(4, hits);
-    if(floored !== hits){ hits = floored; bpList = ESCALATING_BP[move] || Array(hits).fill(bp); }
+    if(floored !== hits){ hits = floored; bpList = ESCALATING_BP[move] || Array(hits).fill(rawBp); }
   }
   // type effectiveness (with extreme-weather + terrain tweaks)
   let eff=1;dT.forEach(t=>{let e=DEX.typechart[moveType]?.[t];if(e===undefined)e=1;
@@ -3331,173 +3562,48 @@ function calcDmg(atk,move,def,atkSide,defSide,opts){
     if(weather==='strongwinds' && t==='flying' && e>1) e=1;
     // Gravity: Ground hits Flying (eff treated as neutral instead of immune)
     if(field.gravity && moveType==='ground' && t==='flying') e=1;
+    // Scrappy: Normal and Fighting moves hit Ghosts.
+    if(atk.ability==='Scrappy' && t==='ghost' && (moveType==='normal'||moveType==='fighting')) e=1;
+    // Freeze-Dry is always super effective on Water; Flying Press adds Flying's matchup.
+    if(move==='Freeze-Dry' && t==='water') e=2;
+    if(move==='Flying Press') e*=DEX.typechart.flying?.[t]??1;
     eff*=e;});
+  // An Iron Ball drags a Flying-type into Ground's reach, always at neutral damage.
+  if(moveType==='ground' && dItem==='Iron Ball' && dT.includes('flying') && !field.gravity) eff=1;
   if(ABIL_IMMUNE[def.ability]===moveType){
-    // Gravity disables Levitate's ground immunity
-    if(!(field.gravity && def.ability==='Levitate' && moveType==='ground')) eff=0;
+    // Gravity and Iron Ball switch off Levitate's (and Eelevate's) Ground immunity
+    if(!(moveType==='ground' && isGrounded(def) && (def.ability==='Levitate'||def.ability==='Eelevate'))) eff=0;
   }
   // Flag-based defender immunities (sound, bullet)
   if(def.ability==='Soundproof' && mv.sound) eff=0;
   if(def.ability==='Bulletproof' && mv.bullet) eff=0;
   // Extreme weather: Water fails in Harsh Sun, Fire fails in Heavy Rain
-  if(weather==='harshsun' && moveType==='water') eff=0;
-  if(weather==='heavyrain' && moveType==='fire') eff=0;
+  if(wx==='harshsun' && moveType==='water') eff=0;
+  if(wx==='heavyrain' && moveType==='fire') eff=0;
+  const fail=moveFailReason(move,atk,def);
+  if(fail) eff=0;
+  // Fixed-damage moves skip the whole formula: only immunity and current HP matter.
+  if(FIXED_DAMAGE_MOVES.has(move)){
+    const cur=curHpOf(def), hp=ds.hp, hit=[];
+    if(eff){
+      if(move==='Final Gambit') hit.push(curHpOf(atk));
+      else if(move==='Endeavor') hit.push(cur-curHpOf(atk));
+      else if(move==='Super Fang'){
+        hit.push(Math.max(1,Math.floor(cur/2)));
+        if(atk.ability==='Parental Bond') hit.push(Math.max(1,Math.floor((cur-hit[0])/2)));
+      }
+      else{ hit.push(50); if(atk.ability==='Parental Bond') hit.push(50); }   // level = 50
+    }
+    const dmg=hit.reduce((x,y)=>x+y,0), pct=dmg/hp*100;
+    const one={lo:dmg,hi:dmg,rolls:Array(16).fill(dmg),pctLo:pct,pctHi:pct};
+    return{...one,eff:eff?1:0,hp,curHP:cur,curHpPct:Math.max(0,Math.min(100,def.hpPct??100)),bp:0,bpRaw:0,cat:mv.category,
+      isSpread:false,single:one,spreadR:one,berry:null,isCrit:false,moveType,hits:hit.length||1,intimidate:false,fixed:true,fail};
+  }
   // STAB (Adaptability ×2; -ate abilities give STAB if type matches attacker type now)
   const aTypesEff=aT.slice();if(ATE_TYPE[atk.ability])aTypesEff.push(ATE_TYPE[atk.ability]);
+  // Protean/Libero: until it has triggered, the user becomes the move's type → always STAB.
+  if(isProtean(atk) && !atk.proteanType) aTypesEff.push(moveType);
   const stab=aTypesEff.includes(moveType)?(atk.ability==='Adaptability'?2:1.5):1;
-  // chained "other" multipliers — accumulator in 4096-based fixed-point so the
-  // running product matches Showdown's engine exactly (no float drift).
-  let mod=FP_ONE;
-  // -ate boost
-  if(ateMul!==1) mod=chainMod(mod,M(ateMul));
-  // type-boost items
-  if(ITEM_TYPE_BOOST[aItem]===moveType) mod=chainMod(mod,M(1.2));
-  if(aItem==='Life Orb') mod=chainMod(mod,M(1.3));
-  // Category-generic damage items (physical/special/effectiveness-flag)
-  if(aItem==='Muscle Band' && phys) mod=chainMod(mod,M(1.1));
-  if(aItem==='Wise Glasses' && !phys) mod=chainMod(mod,M(1.1));
-  if(aItem==='Expert Belt' && eff>1) mod=chainMod(mod,M(1.2));
-  // Metronome (item): +20% per consecutive same-move use. atk.metronome is the
-  // USE number (1 = first use → ×1.0), so the boost is 0.2×(uses−1), capped at
-  // ×2.0 from use 6 on. See syncCounters for the counter UI.
-  if(aItem==='Metronome'){const n=Math.min(5, Math.max(0,(atk.metronome||1)-1)); if(n>0) mod=chainMod(mod, M(1 + 0.2*n));}
-  // weather move boosts (regular)
-  if(weather==='sun'){if(moveType==='fire')mod=chainMod(mod,M(1.5));if(moveType==='water')mod=chainMod(mod,M(0.5));}
-  if(weather==='rain'){if(moveType==='water')mod=chainMod(mod,M(1.5));if(moveType==='fire')mod=chainMod(mod,M(0.5));}
-  // Mega Sol (Mega Meganium): the mon's own Fire moves behave as if in Sun,
-  // and its own Water moves take Sun's -50%. Independent of field weather —
-  // only skip when regular/harsh Sun is already applying the same math.
-  if(atk.ability==='Mega Sol' && weather!=='sun' && weather!=='harshsun'){
-    if(moveType==='fire') mod=chainMod(mod,M(1.5));
-    if(moveType==='water') mod=chainMod(mod,M(0.5));
-  }
-  // Harsh Sun / Heavy Rain boost their type 1.5x (failures handled via eff=0 above)
-  if(weather==='harshsun'){if(moveType==='fire')mod=chainMod(mod,M(1.5));}
-  if(weather==='heavyrain'){if(moveType==='water')mod=chainMod(mod,M(1.5));}
-  // Terrains (boost only grounded attacker; Misty halves Dragon vs grounded defender)
-  const aGround=isGrounded(atk), dGround=isGrounded(def);
-  if(field.terrain==='electric' && moveType==='electric' && aGround) mod=chainMod(mod,M(1.3));
-  if(field.terrain==='grassy' && moveType==='grass' && aGround) mod=chainMod(mod,M(1.3));
-  if(field.terrain==='psychic' && moveType==='psychic' && aGround) mod=chainMod(mod,M(1.3));
-  if(field.terrain==='misty' && moveType==='dragon' && dGround) mod=chainMod(mod,M(0.5));
-  // Grassy Terrain weakens Earthquake/Magnitude/Bulldoze vs grounded (×0.5)
-  if(field.terrain==='grassy' && dGround && ['Earthquake','Magnitude','Bulldoze'].includes(move)) mod=chainMod(mod,M(0.5));
-  // Misty Terrain blocks status on grounded — no damage effect beyond Dragon halving.
-  // attacker abilities
-  if(atk.ability==='Technician' && bp<=60) mod=chainMod(mod,M(1.5));
-  if(atk.ability==='Tinted Lens' && eff>0 && eff<1) mod=chainMod(mod,M(2));
-  if(atk.ability==='Sand Force' && weather==='sand' && ['rock','ground','steel'].includes(moveType)) mod=chainMod(mod,M(1.3));
-  if(atk.ability==='Sniper' && isCrit) mod=chainMod(mod,M(1.5));
-  if(atk.ability==='Neuroforce' && eff>1) mod=chainMod(mod,M(1.25));
-  // Fire Mane (Mega Pyroar signature): unconditional ×1.5 on Fire moves.
-  if(atk.ability==='Fire Mane' && moveType==='fire') mod=chainMod(mod,M(1.5));
-  // Supreme Overlord (Kingambit): +10% per fainted teammate, cap 5 → ×1.5 at max.
-  // Reuses the faintedAllies counter that's already surfaced for Last Respects.
-  if(atk.ability==='Supreme Overlord'){
-    const fa=Math.max(0,Math.min(5, atk.faintedAllies||0));
-    if(fa>0) mod=chainMod(mod,M(1 + 0.1*fa));
-  }
-  // Water Bubble (Araquanid): own Water moves ×2. Defensive halving handled below.
-  if(atk.ability==='Water Bubble' && moveType==='water') mod=chainMod(mod,M(2));
-  // Water Bubble defender: Fire ×0.5.
-  if(def.ability==='Water Bubble' && moveType==='fire') mod=chainMod(mod,M(0.5));
-  // Type-boosting signature abilities: Dragon's Maw, Transistor, Steelworker,
-  // Rocky Payload — own-type moves ×1.5 unconditionally.
-  if(atk.ability==='Dragon’s Maw' && moveType==='dragon') mod=chainMod(mod,M(1.5));
-  if(atk.ability==='Dragons Maw'     && moveType==='dragon') mod=chainMod(mod,M(1.5));
-  // Transistor is ×1.3 since Gen 9 (5325/4096) — Champions keeps the Gen 9 value.
-  if(atk.ability==='Transistor'      && moveType==='electric') mod=chainMod(mod,M(5325/4096));
-  // Toxic Boost (Champions M-D buff): physical moves ×2 while poisoned (was ×1.5).
-  if(atk.ability==='Toxic Boost' && (atk.status==='psn'||atk.status==='tox') && phys) mod=chainMod(mod,M(2));
-  if(atk.ability==='Steelworker'     && moveType==='steel')  mod=chainMod(mod,M(1.5));
-  if(atk.ability==='Rocky Payload'   && moveType==='rock')   mod=chainMod(mod,M(1.5));
-  // Pinch abilities (Overgrow/Blaze/Torrent/Swarm): the mon's STAB type gets
-  // ×1.5 while it sits at ≤1/3 HP — reads the attacker's HP% slider.
-  if(PINCH_ABILITY[atk.ability]===moveType && (atk.hpPct??100)<=100/3) mod=chainMod(mod,M(1.5));
-  // Analytic: ×1.3 when the user moves last. Turn order isn't simulated, so it's
-  // a manual toggle (atk.analytic) shown in the counter row when the ability is set.
-  if(atk.ability==='Analytic' && atk.analytic) mod=chainMod(mod,M(1.3));
-  // Sheer Force (Nidoking / Iron Moth / Sneasler / Camerupt-Mega etc.):
-  // damaging moves with a secondary effect gain ×1.3, and Life Orb recoil is
-  // suppressed (recoil not modeled — LO ×1.3 damage already applied above).
-  // We can't tell from PokéAPI whether a move has a secondary; use a curated
-  // move list of VGC-common Sheer Force targets. False positives on
-  // non-secondary moves; false negatives on unusual sets. Toolable via tests.
-  if(atk.ability==='Sheer Force' && SHEER_FORCE_MOVES.has(move)) mod=chainMod(mod,M(1.3));
-  // ── Prep-only for Champions Reg-B (not currently legal — code hot when the
-  // reg allows them). Ruin abilities: each drops a non-holder's stat 0.75×.
-  //   Vessel of Ruin (Ting-Lu) → all others' SpA
-  //   Sword of Ruin  (Chien-Pao) → all others' Def
-  //   Tablets of Ruin (Wo-Chien) → all others' Atk
-  //   Beads of Ruin  (Chi-Yu)   → all others' SpD
-  // Modeled as attacker/defender-side abilities. Multiple Ruin sources stack.
-  if(atk.ability !== 'Tablets of Ruin' && def.ability === 'Tablets of Ruin' && phys)
-    mod=chainMod(mod,M(0.75));
-  if(atk.ability !== 'Vessel of Ruin' && def.ability === 'Vessel of Ruin' && !phys)
-    mod=chainMod(mod,M(0.75));
-  // The two DEFENSIVE ruins already got their effect on D above? No — Ruin
-  // applies as an incoming-damage OUTPUT modifier in the calc, since it drops
-  // stats globally. Model as ×0.75/×0.75 on damage:
-  if(def.ability !== 'Sword of Ruin' && atk.ability === 'Sword of Ruin' && phys)
-    mod=chainMod(mod,M(4/3));  // effectively: opponent's Def is 0.75, so dmg ×1.333
-  if(def.ability !== 'Beads of Ruin' && atk.ability === 'Beads of Ruin' && !phys)
-    mod=chainMod(mod,M(4/3));
-  // Protosynthesis / Quark Drive — the mon boosts its highest stat by 1.3×
-  // (Speed by 1.5×) when it's in Sun / Electric Terrain OR holds Booster
-  // Energy. Modeled as an explicit "protoActive" flag on the mon, with the
-  // stat picked by whichever offense is being used (Atk for phys, SpA for
-  // spec). Booster-energy consumption not tracked (it's UI state).
-  const protoAtk = (atk.ability==='Protosynthesis' && (weather==='sun'||weather==='harshsun'||atk.item==='Booster Energy'))
-                || (atk.ability==='Quark Drive' && (field.terrain==='electric' || atk.item==='Booster Energy'));
-  if(protoAtk) mod=chainMod(mod,M(1.3));
-  const protoDefBoost = (def.ability==='Protosynthesis' && (weather==='sun'||weather==='harshsun'||def.item==='Booster Energy'))
-                     || (def.ability==='Quark Drive' && (field.terrain==='electric' || def.item==='Booster Energy'));
-  if(protoDefBoost) mod=chainMod(mod,M(1/1.3));  // defender's defense stat ×1.3 → damage ÷1.3
-  // Flag-based attacker abilities (contact/punch/pulse/bite/sound/slicing)
-  if(atk.ability==='Tough Claws' && mv.contact) mod=chainMod(mod,M(1.3));
-  if(atk.ability==='Iron Fist' && mv.punch) mod=chainMod(mod,M(1.2));
-  if(atk.ability==='Mega Launcher' && mv.pulse) mod=chainMod(mod,M(1.5));
-  if(atk.ability==='Strong Jaw' && mv.bite) mod=chainMod(mod,M(1.5));
-  if(atk.ability==='Sharpness' && mv.slicing) mod=chainMod(mod,M(1.5));
-  if(atk.ability==='Punk Rock' && mv.sound) mod=chainMod(mod,M(1.3));
-  // defender damage-reduction abilities
-  if((def.ability==='Multiscale'||def.ability==='Shadow Shield') && def.hpPct>=100) mod=chainMod(mod,M(0.5));
-  if((def.ability==='Filter'||def.ability==='Solid Rock'||def.ability==='Prism Armor') && eff>1) mod=chainMod(mod,M(0.75));
-  if(def.ability==='Thick Fat' && (moveType==='fire'||moveType==='ice')) mod=chainMod(mod,M(0.5));
-  if(def.ability==='Heatproof' && moveType==='fire') mod=chainMod(mod,M(0.5));
-  // Dry Skin: +25% Fire damage taken (its Water immunity is handled in ABIL_IMMUNE).
-  if(def.ability==='Dry Skin' && moveType==='fire') mod=chainMod(mod,M(1.25));
-  if(def.ability==='Purifying Salt' && moveType==='ghost') mod=chainMod(mod,M(0.5));
-  // Fluffy: ×0.5 on contact, ×2 on fire (so fire+contact = 1×).
-  if(def.ability==='Fluffy'){let fl=1;if(mv.contact)fl*=0.5;if(moveType==='fire')fl*=2;if(fl!==1)mod=chainMod(mod,M(fl));}
-  // Aura Guard (Mega Lucario Z's signature, Champions M-C): halves damage taken
-  // from contact moves. Pure defensive ×0.5 on contact — no fire/type interaction.
-  if(def.ability==='Aura Guard' && mv.contact) mod=chainMod(mod,M(0.5));
-  if(def.ability==='Punk Rock' && mv.sound) mod=chainMod(mod,M(0.5));
-  if(def.ability==='Ice Scales' && !phys){/* applied to D above */}
-  // Side effects (per-side multipliers)
-  if(atkSide.helpingHand) mod=chainMod(mod,M(1.5));
-  if(atkSide.powerSpot) mod=chainMod(mod,M(1.3));
-  if(atkSide.battery && !phys) mod=chainMod(mod,M(1.3));
-  if(atkSide.steelySpirit && moveType==='steel') mod=chainMod(mod,M(1.5));
-  // Fairy Aura is a FIELD aura — affects Fairy moves regardless of source side.
-  // Stored on `field` (not per-side) since a single Fairy Aura mon powers both
-  // sides' Fairy moves in-game.
-  if(moveType==='fairy' && field.fairyAura) mod=chainMod(mod,M(1.33));
-  // Friend Guard (doubles only, on defender's side)
-  if(defSide.friendGuard && doubles) mod=chainMod(mod,M(0.75));
-  // Screens (don't apply on crit)
-  if(!isCrit){
-    const screenMult=doubles?2/3:0.5;
-    const veil=defSide.auroraVeil && weather==='snow';
-    if(veil) mod=chainMod(mod,M(screenMult));
-    else if(phys && defSide.reflect) mod=chainMod(mod,M(screenMult));
-    else if(!phys && defSide.lightScreen) mod=chainMod(mod,M(screenMult));
-  }
-  // Crit multiplier (×1.5)
-  if(isCrit) mod=chainMod(mod,M(1.5));
-  // Burn: halve physical (after STAB/type). Skip if Guts applied above.
-  if(burnedAtk) mod=chainMod(mod,M(0.5));
   // Type-resist berry (Chople, Passho, …) or Chilan (any Normal hit): the
   // defender's held berry halves an incoming super-effective hit of its type
   // — ×0.25 with Ripen. Applied here as a final damage modifier, exactly like
@@ -3506,35 +3612,64 @@ function calcDmg(atk,move,def,atkSide,defSide,opts){
   // Suppressed under Magic Room (items disabled); resist berries DO cushion crits.
   const berryType = BERRY_TYPE[dItem];
   const isChilan = dItem===CHILAN_BERRY && moveType==='normal';
-  const berryFires = !field.magicRoom && ((berryType===moveType && eff>1) || isChilan);
+  const berryFires = atk.ability!=='Unnerve' && ((berryType===moveType && eff>1) || isChilan);
   const berryMult = berryFires ? (def.ability==='Ripen' ? 0.25 : 0.5) : 1;
-  if(berryFires) mod=chainMod(mod, M(berryMult));
   const berry = berryFires ? { item: dItem, mult: berryMult } : null;
+  // ── Stage 4: final modifiers, after STAB and type. Multiscale and resist berries
+  // only cushion the FIRST hit of a multi-hit move.
+  const finalFor=hitNo=>{
+    const f=[];
+    // Screens (don't apply on crit; Brick Break & co. shatter them first)
+    if(!isCrit && !BREAKS_SCREENS.has(move) && atk.ability!=='Infiltrator'){
+      const veil=defSide.auroraVeil && weather==='snow';
+      if(veil || (phys && defSide.reflect) || (!phys && defSide.lightScreen)) f.push(doubles?2732:2048);
+    }
+    if(atk.ability==='Neuroforce' && eff>1) f.push(M(1.25));
+    if(atk.ability==='Sniper' && isCrit) f.push(M(1.5));
+    if(atk.ability==='Tinted Lens' && eff>0 && eff<1) f.push(M(2));
+    if((def.ability==='Multiscale'||def.ability==='Shadow Shield') && hitNo===0 && curHpOf(def)>=ds.hp) f.push(M(0.5));
+    // Fluffy: ×0.5 on contact, ×2 on Fire. Aura Guard (Mega Lucario Z): ×0.5 on contact.
+    if((def.ability==='Fluffy'||def.ability==='Aura Guard') && mv.contact) f.push(M(0.5));
+    if(def.ability==='Punk Rock' && mv.sound) f.push(M(0.5));
+    if(def.ability==='Ice Scales' && !phys) f.push(M(0.5));   // by category, so Psyshock too
+    if((def.ability==='Filter'||def.ability==='Solid Rock'||def.ability==='Prism Armor') && eff>1) f.push(M(0.75));
+    if(defSide.friendGuard && doubles) f.push(M(0.75));
+    if(def.ability==='Fluffy' && moveType==='fire') f.push(M(2));
+    if(aItem==='Expert Belt' && eff>1) f.push(4915);
+    if(aItem==='Life Orb') f.push(5324);
+    // Metronome (item): atk.metronome is the USE number (1 = first use → ×1.0), +20%
+    // per consecutive use, capped at ×2.0 from use 6. See syncCounters for the UI.
+    if(aItem==='Metronome'){const n=Math.min(5,Math.max(0,(atk.metronome||1)-1)); if(n) f.push(n===5?8192:4096+819*n);}
+    if(berryFires && hitNo===0) f.push(M(berryMult));
+    return chain(f);
+  };
   const hp=ds.hp;
-  const range=sp=>{
+  const range=spread=>{
     if(hits===1){
-      const rolls=[];for(let r=85;r<=100;r++)rolls.push(oneRoll(base,r,sp,stab,eff,mod));
+      const base=baseFor(rawBp,spread,false), fm=finalFor(0);
+      const rolls=[];for(let r=85;r<=100;r++)rolls.push(oneRoll(base,r,stab,eff,burnedAtk,fm));
       const lo=rolls[0],hi=rolls[15];return{lo,hi,rolls,pctLo:lo/hp*100,pctHi:hi/hp*100};
     }
     // multi-hit: sum min & max rolls per hit (each hit rolls independently)
     let lo=0,hi=0;const perHit=[];
-    for(const bp of bpList){const b=baseFor(bp);
-      const l=oneRoll(b,85,sp,stab,eff,mod),h=oneRoll(b,100,sp,stab,eff,mod);
-      lo+=l;hi+=h;perHit.push({bp,l,h});}
+    bpList.forEach((bp,i)=>{const b=baseFor(bp,spread,parental&&i===1,i), fm=finalFor(i);
+      const l=oneRoll(b,85,stab,eff,burnedAtk,fm),h=oneRoll(b,100,stab,eff,burnedAtk,fm);
+      lo+=l;hi+=h;perHit.push({bp,l,h});});
     return{lo,hi,rolls:null,perHit,pctLo:lo/hp*100,pctHi:hi/hp*100};
   };
   // A commanding Tatsugiri redirects every attack aimed at it into Dondozo, so a
   // spread move hitting a commanded Dondozo resolves as single-target (no ×0.75).
-  const single=range(1),spreadR=range(0.75),isSpread=!!mv.spread && !commanderOn(def);
+  const single=range(false),spreadR=range(true),isSpread=!!mv.spread && !commanderOn(def);
   const active=(doubles&&isSpread)?spreadR:single;
   // KO calculations should compare damage to CURRENT HP, not max HP.
   // curHP is the defender's remaining HP based on the hpPct slider.
   const curHpPct=Math.max(0,Math.min(100, def.hpPct??100));
-  const curHP=Math.max(1, Math.floor(hp * curHpPct / 100));
-  return{...active,eff,hp,curHP,curHpPct,bp,bpRaw:(mv.power ?? bp),cat:mv.category,isSpread,single,spreadR,berry,isCrit,moveType,hits,intimidate};
+  const curHP=curHpOf(def);
+  return{...active,eff,hp,curHP,curHpPct,bp,bpRaw:(mv.power ?? bp),cat:mv.category,isSpread,single,spreadR,berry,isCrit,moveType,hits,intimidate,fail};
 }
 function dmgColor(p){if(p>=100)return'#ff7a7a';if(p>=50)return'#ffb070';if(p>=30)return'#ffd166';if(p>0)return'#9aa3b2';return'#5a5f6a';}
 function koNote(r){
+  if(r.fail)return `fails (${r.fail})`;
   if(r.eff===0)return'immune';
   const cur=r.curHP??r.hp;
   const hpTag=r.curHpPct<100?` at ${r.curHpPct}% HP`:'';
@@ -3639,6 +3774,22 @@ function slotHTML(p,title){
       <span class="counterlbl" title="Special Order (Mega Tatsugiri): +1 SpA when it enters battle. Shown on the SpA stage; turn off if the boost was lost (e.g. switched out before Mega Evolving).">Special Order +1 SpA</span>
       <div class="countertoggle"><button class="mstoggle" id="${p}_so_btn" type="button">On</button></div>
     </div>
+    ${Object.entries({...COND_MOVES,...COND_ABILITIES}).map(([mv,c])=>`<div class="counterrow" data-cond="${esc(mv)}" hidden>
+      <span class="counterlbl" title="${esc(c.tip)}">${esc(c.label)}</span>
+      <div class="countertoggle"><button class="mstoggle" type="button">Off</button></div>
+    </div>`).join('')}
+    <div class="counterrow" data-counter="protean" hidden>
+      <span class="counterlbl" title="Protean / Libero: the first move used each time it's sent out changes this Pokémon to that move's type. 'Ready' gives every move STAB. Pick a type once it has changed: that becomes its only type for STAB and for damage taken.">Protean / Libero type</span>
+      <select class="countersel" id="${p}_protean"><option value="">Ready — any move gets STAB</option><option value="base">Not changed — original types</option>${Object.keys(DEX.typechart).map(t=>`<option value="${t}">Now ${t[0].toUpperCase()+t.slice(1)}</option>`).join('')}</select>
+    </div>
+    <div class="counterrow" data-counter="rivalry" hidden>
+      <span class="counterlbl" title="Rivalry: ×1.25 power against the same gender, ×0.75 against the opposite gender, no change if either is genderless.">Rivalry — target is</span>
+      <select class="countersel" id="${p}_rivalry"><option value="">Genderless / ignore</option><option value="same">Same gender ×1.25</option><option value="opp">Opposite gender ×0.75</option></select>
+    </div>
+    <div class="counterrow" data-counter="stockpile" hidden>
+      <span class="counterlbl" title="Spit Up: 100 BP per Stockpile used (max 3).">Stockpiles</span>
+      <div class="counterstep"><button data-step="-1">−</button><span class="counterval" id="${p}_cnt_sp">1</span><button data-step="+1">+</button></div>
+    </div>
     <div class="counterrow" data-counter="beatup" hidden>
       <span class="counterlbl" title="Beat Up: one strike per HEALTHY party member. Champions is bring-of-4, so this caps at 4. Each strike's BP = 5+⌊that member's base Atk/10⌋ (from the loaded team, else the user's own base Atk); drop the count for any statused or fainted teammate.">Healthy allies</span>
       <div class="counterstep"><button data-step="-1">−</button><span class="counterval" id="${p}_cnt_bu">4</span><button data-step="+1">+</button></div>
@@ -3689,7 +3840,7 @@ function renderFinals(p,m){const s=statsOf(m);
       const sign = inBattleSpe>=stageSpe ? 'up' : 'down';
       const chips=[];
       if(sideFx?.tailwind) chips.push('<span class="scarfx" title="Tailwind ×2 Speed">×2</span>');
-      if(m.item==='Choice Scarf' && !field.magicRoom) chips.push('<span class="scarfx" title="Choice Scarf ×1.5 Speed">×1.5</span>');
+      if(itemOf(m)==='Choice Scarf') chips.push('<span class="scarfx" title="Choice Scarf ×1.5 Speed">×1.5</span>');
       const stageChip=effB?` <span class="bsign ${effB>0?'up':'down'}">${effB>0?'+'+effB:effB}</span>`:'';
       cell.innerHTML=`<b class="${sign}" title="in-battle Speed = ${inBattleSpe}">${inBattleSpe}</b> <span class="finbase">(${v})</span> ${chips.join(' ')}${stageChip}`;
     } else if(effB){
@@ -3711,7 +3862,7 @@ function renderFinals(p,m){const s=statsOf(m);
   });
   const st=g(p+'_typeline');
   const ef=effectiveForme(m);
-  if(st)st.innerHTML=s&&DEX.formes[ef]?DEX.formes[ef].types.map(typePill).join(' '):'';
+  if(st)st.innerHTML=s&&DEX.formes[ef]?typesOf(m).map(typePill).join(' '):'';
   // Slot-header sprite reflects the currently-loaded mon. When mega is
   // toggled off, we show the BASE sprite to make it visually clear that
   // the mon isn't evolving this battle.
@@ -3843,7 +3994,17 @@ function syncCounters(p,m){
   const showCMD=isDondozo(m);
   const showSS=m.ability==='Slow Start';
   const showSO=m.ability==='Special Order';
-  wrap.hidden=!(showFA||showTH||showMS||showMT||showAN||showBU||showFF||showCMD||showSS||showSO);
+  const showSP=moves.includes('Spit Up');
+  const showCond=moves.some(mv=>COND_MOVES[mv])||!!COND_ABILITIES[m.ability]||isProtean(m)||m.ability==='Rivalry';
+  [['protean',isProtean(m),m.proteanType],['rivalry',m.ability==='Rivalry',m.rivalry]].forEach(([k,show,val])=>{
+    const row=wrap.querySelector(`[data-counter="${k}"]`);if(row)row.hidden=!show;
+    const sel=g(p+'_'+k);if(sel)sel.value=val||'';});
+  wrap.querySelectorAll('[data-cond]').forEach(row=>{const mv=row.dataset.cond,on=condOn(m,mv);
+    row.hidden=!(moves.includes(mv)||m.ability===mv);
+    const b=row.querySelector('button');b.textContent=on?'On':'Off';b.classList.toggle('on',on);});
+  const spRow=wrap.querySelector('[data-counter="stockpile"]');if(spRow)spRow.hidden=!showSP;
+  const spVal=g(p+'_cnt_sp');if(spVal)spVal.textContent=m.stockpile||1;
+  wrap.hidden=!(showCond||showSP||showFA||showTH||showMS||showMT||showAN||showBU||showFF||showCMD||showSS||showSO);
   // M-D on/off rows: [counter key, visible, button id, isOn]
   [['flashFire',showFF,'_ff_btn',!!m.flashFire],['commander',showCMD,'_cmd_btn',!!m.commander],
    ['slowStart',showSS,'_ss_btn',!m.slowStartOff],['specialOrder',showSO,'_so_btn',!m.specialOrderOff]]
@@ -4081,11 +4242,19 @@ function wireSlot(p,m){
     m.hpPct=(cur/max)*100;
     syncHPUI(p,m);updateResults();
   });
+  const prSel=g(p+'_protean');
+  if(prSel)prSel.onchange=()=>{m.proteanType=prSel.value;renderFinals(p,m);updateResults();};
+  const rvSel=g(p+'_rivalry');
+  if(rvSel)rvSel.onchange=()=>{m.rivalry=rvSel.value;updateResults();};
+  document.querySelectorAll(`#${p}_counters [data-cond] button`).forEach(b=>b.onclick=()=>{
+    const mv=b.closest('[data-cond]').dataset.cond;
+    m.moveCond={...m.moveCond,[mv]:!condOn(m,mv)};
+    syncCounters(p,m);updateResults();});
   // Counter steppers — show/hide tracked via syncCounters; values clamp here
   document.querySelectorAll(`#${p}_counters .counterrow`).forEach(row=>{
     const key=row.dataset.counter;
-    const cap=key==='faintedAllies'?5:key==='beatup'?4:6;   // faintedAllies 5; beatup 4 (bring-of-4); timesHit & metronome 6
-    const floor=(key==='metronome'||key==='beatup')?1:0;    // Metronome uses & Beat Up allies count from 1
+    const cap=key==='faintedAllies'?5:key==='beatup'?4:key==='stockpile'?3:6;   // faintedAllies 5; beatup 4 (bring-of-4); timesHit & metronome 6
+    const floor=(key==='metronome'||key==='beatup'||key==='stockpile')?1:0;    // Metronome uses & Beat Up allies count from 1
     row.querySelectorAll('button[data-step]').forEach(btn=>btn.onclick=()=>{
       const delta=+btn.dataset.step;
       m[key]=Math.max(floor,Math.min(cap,(m[key]||floor)+delta));
@@ -4120,6 +4289,7 @@ function koClass(r){
 }
 function koText(r){
   if(!r) return '';
+  if(r.fail) return 'fails';
   if(r.eff===0) return '0×';
   const cur=r.curHP??r.hp;
   if(r.lo>=cur) return 'OHKO';
@@ -4193,6 +4363,18 @@ function moveHasStageEffect(mv){
   const secs=info.secondaries||(info.secondary?[info.secondary]:[]);
   return secs.some(s=>s&&s.chance===100&&(has(s.boosts)||(s.self&&has(s.self.boosts))));
 }
+// Protean/Libero still waiting to trigger: using ANY move changes the user's type.
+const proteanReady=m=>isProtean(m) && !m.proteanType;
+// "Use" for a ready Protean/Libero user: become the move's (resolved) type. A user that
+// already is exactly that type doesn't change, and the ability stays ready.
+function applyProtean(p,atk,def,mv){
+  if(!proteanReady(atk)) return '';
+  const r=isDamaging(mv)?calcDmg(atk,mv,def,p==='a'?sideA:sideB,p==='a'?sideB:sideA):null;
+  const type=r?.moveType||DEX.moves[mv]?.type;
+  if(!type || typesOf(atk).join()===type) return '';
+  atk.proteanType=type;
+  return `Now ${type[0].toUpperCase()+type.slice(1)} type`;
+}
 // Apply the move's stat effects; returns short human summary of what happened.
 function applyMoveEffects(atkSideKey,defSideKey,mv){
   const info=DEX.moves[mv];if(!info)return '';
@@ -4200,6 +4382,8 @@ function applyMoveEffects(atkSideKey,defSideKey,mv){
   if(!atk||!def)return '';
   const atkAbil=atk.ability||'', defAbil=def.ability||'';
   const applied=[]; let atkTouched=false, defTouched=false;
+  const changed=applyProtean(atkSideKey,atk,def,mv);   // happens before the move itself
+  if(changed){applied.push(changed);syncCounters(atkSideKey,atk);atkTouched=true;}
   const toAtk=(stat,delta)=>{
     const d=_transformSelfDelta(delta,atkAbil);if(!d)return;
     bumpStage(atkSideKey,stat,d);atkTouched=true;
@@ -4291,7 +4475,7 @@ function moveListHTML(side,atk,def){
     const info=DEX.moves[mv];
     const sel=(side==='A'?selA:selB)===i;
     if(!info) return {i,mv,sel,kind:'unknown',r:null};
-    if(!info.power && !COMPUTED_BP_MOVES.has(mv)) return {i,mv,sel,kind:'status',r:null};
+    if(!isDamaging(mv)) return {i,mv,sel,kind:'status',r:null};
     const r=calcDmg(atk,mv,def,aS,dS, mv==='Beat Up'?{partyAtks:partyBaseAtks(side)}:undefined);
     return {i,mv,sel,kind:r?'damage':'nostat',r};
   }).filter(Boolean);
@@ -4305,38 +4489,37 @@ function moveListHTML(side,atk,def){
   if(!rows.length) return '<div class="small">no moves</div>';
   return rows.map((row,sortIdx)=>{
     const {i,mv,sel,kind,r}=row;
-    const info=DEX.moves[mv];
+    const info=moveInfo(mv,atk,def);
     const selCls=sel?'sel':'';
     const bestCls=(sortIdx===0 && kind==='damage')?'bestrow':'';
     // Priority stays in the calc row (never bypassed by move mechanics).
     // Accuracy is NOT shown here — it lives on the move-picker dropdown instead
     // because moves like Kowtow Cleave bypass accuracy checks entirely, so a
     // listed "90%" would mislead the user reading the results panel.
-    const prioBadge = (info && typeof info.priority === 'number' && info.priority !== 0)
-      ? `<span class="mvbp mvprio ${info.priority>0?'pos':'neg'}">· ${info.priority>0?'+':''}${info.priority} prio</span>` : '';
+    const prio = info ? movePriority(mv,atk) : 0;
+    const prioBadge = prio
+      ? `<span class="mvbp mvprio ${prio>0?'pos':'neg'}">· ${prio>0?'+':''}${prio} prio</span>` : '';
     // BP chip: for HP-scaling moves (Water Spout / Eruption / Dragon Energy)
     // the calc actually uses a scaled bp; show that number here, not the raw
-    // 150. Hover title reveals the base. Non-scaling moves fall back to info.power.
-    let bpText = '';
-    if(info && info.power){
-      if(r && typeof r.bp === 'number' && r.bp !== r.bpRaw){
-        bpText = `<span class="mvbp" title="${r.bpRaw} base, scaled by user's HP%">${r.bp} BP</span>`;
-      } else {
-        bpText = `<span class="mvbp">${info.power} BP</span>`;
-      }
-    }
-    const moveMeta=info?`<span class="mvmeta"><span class="mvcat ${info.category}">${info.category==='physical'?'Phys':info.category==='special'?'Spec':'Stat'}</span>${bpText}${info.spread?'<span class="mvbp">· spread</span>':''}${prioBadge}</span>`:'';
+    // 150. Hover title reveals the base. Every damaging move shows one.
+    let bpChip = '';
+    if(r && r.fixed) bpChip = '<span class="mvbp">fixed dmg</span>';
+    else if(r) bpChip = `<span class="mvbp"${r.bp!==r.bpRaw?` title="${r.bpRaw} base, adjusted for the current conditions"`:''}>${bpText(mv,r)} BP</span>`;
+    else if(info && info.power) bpChip = `<span class="mvbp">${info.power} BP</span>`;
+    const moveMeta=info?`<span class="mvmeta"><span class="mvcat ${info.category}">${info.category==='physical'?'Phys':info.category==='special'?'Spec':'Stat'}</span>${bpChip}${info.spread?'<span class="mvbp">· spread</span>':''}${prioBadge}</span>`:'';
     // The detail block follows the row inline when this row is selected.
     const detailBlock = sel ? moveDetailHTML(side, atk, def, i) : '';
     // Rich hover tooltip: BP · category · type, accuracy, priority, effects, PP.
     const tipBase=moveTooltipText(mv);
     // "Use" button auto-applies stat-stage effects (self/target boosts, Contrary/Simple/etc. respected)
-    const useBtn=moveHasStageEffect(mv)
-      ? `<button class="mvuse" data-side="${side}" data-i="${i}" title="Apply this move's stat-stage effects">Use</button>`
+    // (and, for a ready Protean/Libero user, changes its type — so every move gets one).
+    const ready=proteanReady(atk);
+    const useBtn=ready||moveHasStageEffect(mv)
+      ? `<button class="mvuse" data-side="${side}" data-i="${i}" title="${ready?`${atk.ability}: change to this move's type${moveHasStageEffect(mv)?', then apply its stat changes':''}`:"Apply this move's stat-stage effects"}">Use</button>`
       : '';
     if(kind==='status'){
       const tipAttr=tipBase?` title="${_attrEsc(tipBase)}"`:'';
-      return `<div class="moverow ${selCls}" data-side="${side}" data-i="${i}"${tipAttr}><span class="mvname">${esc(mv)}</span>${moveTypeChip(mv)}${moveMeta}<span class="rpct"><span class="small">status</span></span>${useBtn}</div>${detailBlock}`;
+      return `<div class="moverow ${selCls}" data-side="${side}" data-i="${i}"${tipAttr}><span class="mvname">${esc(mv)}</span>${moveTypeChip(mv)}${moveMeta}<span class="rpct"><span class="small">${UNCALC_NOTE[mv]?(UNCALC_NOTE[mv].startsWith('one-hit')?'OHKO move':'varies'):'status'}</span></span>${useBtn}</div>${detailBlock}`;
     }
     if(!r){
       const tipAttr=tipBase?` title="${_attrEsc(tipBase)}"`:'';
@@ -4346,7 +4529,7 @@ function moveListHTML(side,atk,def){
     const koCls=koClass(r);
     const koLab=koText(r);
     const eff=effChip(r.eff);
-    const surv=survivalNote(r, def);
+    const surv=survivalNote(r, seenBy(atk,def));
     // HP-after-attack: leading line of the tooltip; then move details.
     const rmin=Math.max(0,100-r.pctHi).toFixed(0);
     const rmax=Math.max(0,100-r.pctLo).toFixed(0);
@@ -4381,7 +4564,7 @@ const _abilCtx = (atk, def, mv, info, r) => ({
   mv: info, moveName: mv, moveType: r.moveType,
   eff: r.eff, bpRaw: r.bpRaw, isCrit: r.isCrit, hits: r.hits,
   phys: info.category==='physical',
-  aTypes: (DEX.formes[effectiveForme(atk)]?.types)||[],
+  aTypes: typesOf(atk),
   atk, def,
 });
 const ATK_ABIL_ACTIVE = {
@@ -4410,7 +4593,7 @@ const ATK_ABIL_ACTIVE = {
   'Flash Fire':       c => c.moveType==='fire' && !!c.atk.flashFire,
   'Huge Power':       c => c.phys,
   'Pure Power':       c => c.phys,
-  'Guts':             c => c.phys && c.atk.status==='brn',
+  'Guts':             c => c.phys && !!c.atk.status && c.atk.status!=='ok',
   'Parental Bond':    c => (c.hits||1)===1 && !c.mv.spread && !!c.mv.power,
   'Skill Link':       c => (c.mv.minHits||1) < (c.mv.maxHits||1),
   'Supreme Overlord': c => (c.atk.faintedAllies||0) > 0,
@@ -4422,8 +4605,22 @@ const ATK_ABIL_ACTIVE = {
   'Galvanize':        c => c.mv.type==='normal',
   'Dragonize':        c => c.mv.type==='normal',
   'Liquid Voice':     c => !!c.mv.sound,
+  'Protean':          c => !c.atk.proteanType && !typesOf(c.atk).includes(c.moveType),
+  'Libero':           c => !c.atk.proteanType && !typesOf(c.atk).includes(c.moveType),
+  'Scrappy':          c => c.moveType==='normal'||c.moveType==='fighting' ? typesOf(c.def).includes('ghost') : false,
+  'Reckless':         c => !!(RECOIL_DAMAGE[c.moveName]||CRASH_MOVES.has(c.moveName)),
+  'Rivalry':          c => !!c.atk.rivalry,
+  'Mold Breaker':     c => !!c.blanked,
+  'Infiltrator':      c => !c.isCrit && !!(c.dS.auroraVeil||(c.phys?c.dS.reflect:c.dS.lightScreen)),
+  'Merciless':        c => c.def.status==='psn'||c.def.status==='tox',
+  'Steely Spirit':    c => c.moveType==='steel',
+  'Stakeout':         c => condOn(c.atk,'Stakeout'),
+  'Electromorphosis': c => c.moveType==='electric' && condOn(c.atk,'Electromorphosis'),
+  'Plus':             c => !c.phys && condOn(c.atk,'Plus'),
+  'Minus':            c => !c.phys && condOn(c.atk,'Minus'),
+  'Unnerve':          c => BERRY_TYPE[itemOf(c.def)]===c.moveType && c.eff>1,
   'Fire Mane':        c => c.moveType==='fire',
-  'Mega Sol':         c => (c.moveType==='fire'||c.moveType==='water') && weather!=='sun' && weather!=='harshsun',
+  'Mega Sol':         c => weather!=='sun' && weather!=='harshsun' && (c.moveType==='fire'||c.moveType==='water'||(SOLAR_MOVES.has(c.moveName) && weather!=='none')),
 };
 const DEF_ABIL_ACTIVE = {
   'Multiscale':       c => (c.def.hpPct??100) >= 100,
@@ -4431,8 +4628,14 @@ const DEF_ABIL_ACTIVE = {
   'Filter':           c => c.eff > 1,
   'Solid Rock':       c => c.eff > 1,
   'Prism Armor':      c => c.eff > 1,
-  'Ice Scales':       c => !c.phys && !PSYSHOCK_MOVES.has(c.moveName),   // SpD-boost, bypassed by Psyshock
+  'Ice Scales':       c => !c.phys,
   'Fur Coat':         c => c.phys || PSYSHOCK_MOVES.has(c.moveName),      // Def-boost, applies to Psyshock
+  'Grass Pelt':       c => c.phys && field.terrain==='grassy',
+  'Stamina':          c => (c.hits||1)>1 && c.phys,
+  'Weak Armor':       c => (c.hits||1)>1 && c.phys,
+  'Water Compaction': c => (c.hits||1)>1 && c.moveType==='water',
+  'Armor Tail':       c => movePriority(c.moveName,c.atk)>0,
+  'Queenly Majesty':  c => movePriority(c.moveName,c.atk)>0,
   'Thick Fat':        c => c.moveType==='fire' || c.moveType==='ice',
   'Heatproof':        c => c.moveType==='fire',
   'Purifying Salt':   c => c.moveType==='ghost',
@@ -4458,7 +4661,14 @@ const DEF_ABIL_ACTIVE = {
 };
 // Build a Showdown-style single-line damage summary. Mirrors calcDmg's logic —
 // changes to modifiers there need reflection here (or the string drifts from reality).
+// BP in play as text; moves whose strikes differ list each one ("20/40/60").
+function bpText(mv,r){return (mv==='Beat Up'||ESCALATING_BP[mv]) && r.perHit ? r.perHit.map(h=>h.bp).join('/') : String(r.bp);}
 function calcSummary(atk, def, mv, info, r, aS, dS){
+  return withActiveWeather(atk,def,()=>_calcSummary(atk,seenBy(atk,def),mv,info,r,aS,dS,def));
+}
+function _calcSummary(atk, def, mv, info, r, aS, dS, realDef){
+  info=moveInfo(mv,atk,def)||info;
+  if(r.fixed) return `${effectiveForme(atk)||'?'} ${mv} vs. ${def.ev.hp||0} HP ${effectiveForme(def)||'?'}: ${r.lo}-${r.hi} (${r.pctLo.toFixed(1)}% - ${r.pctHi.toFixed(1)}%) — ${koNote(r)}`;
   const phys=info.category==='physical';
   const isFoulPlay=phys && mv==='Foul Play';
   const isBodyPress=phys && mv==='Body Press';   // attacks off the user's own Def stat/stage
@@ -4475,7 +4685,8 @@ function calcSummary(atk, def, mv, info, r, aS, dS){
   const aNat=natSfx(aSrc.nature, aStatForNat);
   let aBoost=isFoulPlay?(def.boost?.atk||0):(atk.boost?.[aStatKey]||0);
   // Intimidate mutations mirror calcDmg exactly (shared via virtIntimStage)
-  if(r.intimidate) aBoost += virtIntimStage(atk, def, aStatKey);
+  if(r.intimidate) aBoost += isFoulPlay ? virtIntimStage(def, atk, 'atk') : virtIntimStage(atk, def, aStatKey);
+  if(aStatKey==='spa') aBoost += chargeStage(mv,atk);
   aBoost=clampStage(aBoost+virtSelfStage(aSrc, aStatForNat));
   if(def.ability==='Unaware' && !isFoulPlay) aBoost=0;
   if(r.isCrit){if(aBoost<0)aBoost=0;}
@@ -4484,12 +4695,12 @@ function calcSummary(atk, def, mv, info, r, aS, dS){
   const dEV=def.ev[dStatKey]||0;
   const dNat=natSfx(def.nature, dStatKey);
   let dBoost=clampStage((def.boost?.[dStatKey]||0)+virtSelfStage(def, dStatKey));
-  if(atk.ability==='Unaware') dBoost=0;
+  if(atk.ability==='Unaware' || IGNORES_DEF_STAGES.has(mv)) dBoost=0;
   if(r.isCrit && dBoost>0)dBoost=0;
   const dBstr=boostSfx(dBoost);
   // Inline items (only when damage-relevant and not suppressed by Magic Room)
-  const aItem=field.magicRoom?'':atk.item;
-  const dItem=field.magicRoom?'':def.item;
+  const aItem=itemOf(atk);
+  const dItem=itemOf(def);
   const aItemStr=(aItem && (ATK_ITEM_INLINE.has(aItem) || ITEM_TYPE_BOOST[aItem]===r.moveType))?` ${aItem}`:'';
   // Inline the defender's item when damage-relevant (Assault Vest/Eviolite) or
   // a resist berry that actually cushioned this hit (r.berry set) — matches
@@ -4502,17 +4713,25 @@ function calcSummary(atk, def, mv, info, r, aS, dS){
   // read identically but produce very different damage because one side has
   // Adaptability or Multiscale in play.
   // Condition-gated inline abilities: only print when the ability actually
-  // moved the roll. Foul Play swaps the offense side to the defender, so its
-  // attacker-slot ability comes from def.ability.
+  // moved the roll.
   const _c = _abilCtx(atk, def, mv, info, r);
-  const _atkAbilSrc = isFoulPlay ? def.ability : atk.ability;
+  const _atkAbilSrc = atk.ability;
+  _c.blanked = def!==realDef;   // Mold Breaker removed the defender's ability
+  _c.dS = dS;
   const aAbilStr = (_atkAbilSrc && ATK_ABIL_ACTIVE[_atkAbilSrc]?.(_c)) ? ` ${_atkAbilSrc}` : '';
   const dAbilStr = (def.ability && DEF_ABIL_ACTIVE[def.ability]?.(_c)) ? ` ${def.ability}` : '';
-  const spread=(r.isSpread && doubles)?' (spread)':'';
+  // Showdown-style "(120 BP)" / "(100 BP Fire)" after the move name, only when the
+  // BP or type isn't what's printed on the move. Beat Up has a BP per strike, and
+  // -ate abilities are already named inline.
+  const baseMv=DEX.moves[mv];
+  const bpTag=[mv!=='Beat Up' && r.bp!==baseMv.power ? `${r.bp} BP` : '',
+    r.moveType!==baseMv.type && !(baseMv.type==='normal' && ATE_TYPE[atk.ability]) ? r.moveType[0].toUpperCase()+r.moveType.slice(1) : '']
+    .filter(Boolean).join(' ');
+  const spread=(bpTag?` (${bpTag})`:'')+((r.isSpread && doubles)?' (spread)':'');
   // Trailing modifiers (Showdown reads left→right: field then side then hit-time)
   const mods=[];
-  // Screens/veil (only if not bypassed by crit)
-  if(!r.isCrit){
+  // Screens/veil (only if not bypassed by crit or a screen-breaking move)
+  if(!r.isCrit && !BREAKS_SCREENS.has(mv) && atk.ability!=='Infiltrator'){
     const veil=dS.auroraVeil && weather==='snow';
     if(veil) mods.push('through Aurora Veil');
     else if(phys && dS.reflect) mods.push('through Reflect');
@@ -4522,7 +4741,7 @@ function calcSummary(atk, def, mv, info, r, aS, dS){
   if(aS.helpingHand) mods.push('with Helping Hand');
   if(aS.powerSpot) mods.push('with an ally’s Power Spot');
   if(aS.battery && !phys) mods.push('with an ally’s Battery');
-  if(aS.steelySpirit && r.moveType==='steel') mods.push('with an ally’s Steely Spirit');
+  if(aS.steelySpirit && atk.ability!=='Steely Spirit' && r.moveType==='steel') mods.push('with an ally’s Steely Spirit');
   if(field.fairyAura && r.moveType==='fairy') mods.push('under Fairy Aura');
   if(aS.flowerGift && phys && (weather==='sun'||weather==='harshsun')) mods.push('with an ally’s Flower Gift');
   if(dS.flowerGift && !phys && (weather==='sun'||weather==='harshsun')) mods.push('with the defender’s Flower Gift');
@@ -4551,18 +4770,19 @@ function calcSummary(atk, def, mv, info, r, aS, dS){
   // (matches how Showdown-style paste calcs show it).
   if(isFoulPlay){
     const foulAtkPart = `${aEV}${aNat} ${aStatLbl}${aBstr}`.trim();
-    return `${aAbilStr?aAbilStr.trim()+' ':''}${aFor} ${mv}${spread} vs. ${dEVhp} HP / ${dEV}${dNat} ${dStatLbl}${dBstr}${dItemStr}${dAbilStr} / ${foulAtkPart} ${dFor}${modStr}: ${r.lo}-${r.hi} (${pctLo}% - ${pctHi}%) — ${ko}`;
+    return `${`${aItemStr}${aAbilStr} ${aFor}`.trim()} ${mv}${spread} vs. ${dEVhp} HP / ${dEV}${dNat} ${dStatLbl}${dBstr}${dItemStr}${dAbilStr} / ${foulAtkPart} ${dFor}${modStr}: ${r.lo}-${r.hi} (${pctLo}% - ${pctHi}%) — ${ko}`;
   }
   return `${aEV}${aNat} ${aStatLbl}${aBstr}${aItemStr}${aAbilStr} ${aFor} ${mv}${spread} vs. ${dEVhp} HP / ${dEV}${dNat} ${dStatLbl}${dBstr}${dItemStr}${dAbilStr} ${dFor}${modStr}: ${r.lo}-${r.hi} (${pctLo}% - ${pctHi}%) — ${ko}`;
 }
-function moveDetailHTML(side,atk,def,i){const mv=atk.moves[i];const info=DEX.moves[mv];
+function moveDetailHTML(side,atk,def,i){const mv=atk.moves[i];const info=moveInfo(mv,atk,def);
   if(!info)return '<div class="detail small">Type a move to see its calc.</div>';
-  if(!info.power && !COMPUTED_BP_MOVES.has(mv))return `<div class="detail">${movePill(mv)} — status move (no damage).</div>`;
+  if(UNCALC_NOTE[mv])return `<div class="detail">${movePill(mv)} — ${UNCALC_NOTE[mv]} (not calculated).</div>`;
+  if(!isDamaging(mv))return `<div class="detail">${movePill(mv)} — status move (no damage).</div>`;
   const aS=side==='A'?sideA:sideB, dS=side==='A'?sideB:sideA;
   const r=calcDmg(atk,mv,def,aS,dS, mv==='Beat Up'?{partyAtks:partyBaseAtks(side)}:undefined);if(!r)return '<div class="detail small">No stat data for this matchup.</div>';
   const phys=info.category==='physical';
   const isBodyPressDetail = phys && mv==='Body Press';   // reads user's Def stage
-  const aBoost=boostLabel(isBodyPressDetail?atk.boost?.def||0:(phys?atk.boost?.atk||0:atk.boost?.spa||0));
+  const aBoost=boostLabel(isBodyPressDetail?atk.boost?.def||0:(phys?atk.boost?.atk||0:clampStage((atk.boost?.spa||0)+chargeStage(mv,atk))));
   const defReadsPhysDetail = phys || (!phys && PSYSHOCK_MOVES.has(mv));
   const dBoost=boostLabel(defReadsPhysDetail?def.boost?.def||0:def.boost?.spd||0);
   // Doubles is hard-pinned. For spread moves, the headline IS the 0.75× spread range;
@@ -4589,19 +4809,17 @@ function moveDetailHTML(side,atk,def,i){const mv=atk.moves[i];const info=DEX.mov
   if(r.intimidate){
     // Name the stat the auto-applied Intimidate interaction actually shifts.
     const note = (!phys && atk.ability==='Competitive') ? 'Competitive +2 SpA'
-               : (phys && atk.ability==='Defiant')      ? 'Defiant +1 Atk (net)'
+               : (phys && virtIntimStage(atk,def,'atk')>0) ? `${atk.ability} +1 Atk (net)`
                : 'Intimidate −1 Atk';
     ctx.push(`<span style="color:var(--accent2)">${note}</span>`);
   }
   const hitLab=r.hits>1?` · <b style="color:var(--accent2)">${r.hits} hits</b>${r.perHit?` (${r.perHit.map(h=>h.l+'–'+h.h).join(' + ')})`:''}`:'';
   let bpLab=(r.bp!==r.bpRaw)?`${r.bp} BP <span class="small">(${r.bpRaw} base, scaled)</span>`:`${r.bp} BP`;
-  // Foul Play — replace the fixed 95 with the defender's Atk stat since that's
-  // the only variable the calc actually reads. Keep the "BP" slot so the line
-  // reads the same shape as every other move; the value swap alone communicates
-  // "this is Garchomp's Atk being used, not Oranguru's".
+  if(r.fixed) bpLab='fixed damage';
+  // Foul Play — name whose Attack stat is being read, since it isn't the user's.
   if(mv==='Foul Play' && info.category==='physical'){
     const defAtk = statsOf(def)?.atk;
-    if(defAtk) bpLab = `${defAtk} BP`;
+    if(defAtk) bpLab += ` <span class="small">using ${esc(effectiveForme(def))}'s ${defAtk} Atk</span>`;
   }
   // Beat Up uses a per-party-member BP array (5+⌊base Atk/10⌋), so surface every
   // strike's BP instead of a single scaled number.
@@ -4639,7 +4857,7 @@ function moveDetailHTML(side,atk,def,i){const mv=atk.moves[i];const info=DEX.mov
   }
   const summary=calcSummary(atk,def,mv,info,r,aS,dS);
   return `<div class="detail"><div class="calcline"><span class="calcline-txt">${esc(summary)}</span><button class="calcline-copy" type="button" data-copy="${esc(summary)}" title="Copy Showdown-style summary">Copy</button></div>
-    <div style="margin-top:6px">${esc(effectiveForme(atk))}${aBoost} <b>${r.isCrit?'(crit) ':''}${esc(mv)}</b> (${bpLab}${r.eff!==1?', '+r.eff+'×':''}${r.moveType!==info.type?' · type→'+esc(r.moveType):''}${hitLab}) vs ${esc(effectiveForme(def))}${dBoost}:
+    <div style="margin-top:6px">${esc(effectiveForme(atk))}${aBoost} <b>${r.isCrit?'(crit) ':''}${esc(mv)}</b> (${bpLab}${r.eff!==1?', '+r.eff+'×':''}${r.moveType!==DEX.moves[mv].type?' · type→'+esc(r.moveType):''}${hitLab}) vs ${esc(effectiveForme(def))}${dBoost}:
     <b>${r.lo}–${r.hi}</b> (<b style="color:${dmgColor(r.pctHi)}">${r.pctLo.toFixed(1)}–${r.pctHi.toFixed(1)}%</b> of ${r.hp} HP) — ${koNote(r)}${sp}${berry}${pdNote}</div>
     ${descLine}
     ${ctx.length?`<div class="small" style="margin-top:2px">${ctx.join(' · ')}</div>`:''}
@@ -4657,27 +4875,28 @@ function partyBaseAtks(side){
   const list=team.map(m=>DEX.formes[m.forme||m.name]?.stats?.atk).filter(a=>a>0);
   return list.length ? list : null;
 }
-function firstDmgIdx(m){return (m.moves||[]).findIndex(mv=>DEX.moves[mv]?.power||COMPUTED_BP_MOVES.has(mv));}
+function firstDmgIdx(m){return (m.moves||[]).findIndex(isDamaging);}
 // Pick the move that does the most damage (replaces firstDmgIdx for default selection)
 function bestDmgIdx(atk,def,side){
   const aS=side==='A'?sideA:sideB, dS=side==='A'?sideB:sideA;
   let bestI=-1, bestHi=-1;
   (atk.moves||[]).forEach((mv,i)=>{
     if(!mv) return;
-    const info=DEX.moves[mv];if(!info?.power && !COMPUTED_BP_MOVES.has(mv)) return;
+    if(!isDamaging(mv)) return;
     const r=calcDmg(atk,mv,def,aS,dS, mv==='Beat Up'?{partyAtks:partyBaseAtks(side)}:undefined);
     if(r && r.pctHi>bestHi){bestHi=r.pctHi;bestI=i;}
   });
   return bestI>=0 ? bestI : firstDmgIdx(atk);
 }
 // Effective in-battle Speed for the ribbon: applies boosts + items + abilities + weather/terrain + side.tailwind
-function effSpeed(m, side){
+function effSpeed(m, side){return withActiveWeather(A,B,()=>_effSpeed(m,side));}
+function _effSpeed(m, side){
   const s=statsOf(m); if(!s) return null;
   let spe=applyBoost(s.spe, clampStage((m.boost?.spe||0)+virtSelfStage(m,'spe')));
   if(side?.tailwind) spe*=2;
   if(m.ability==='Slow Start' && !m.slowStartOff) spe=Math.floor(spe*0.5);
   if(m.status==='par' && m.ability!=='Quick Feet') spe=Math.floor(spe*0.5);
-  if(m.item==='Choice Scarf' && !field.magicRoom) spe=Math.floor(spe*1.5);
+  if(itemOf(m)==='Choice Scarf') spe=Math.floor(spe*1.5);
   if(m.item==='Iron Ball' && !field.magicRoom) spe=Math.floor(spe*0.5);
   if(m.ability==='Chlorophyll' && (weather==='sun'||weather==='harshsun')) spe*=2;
   if(m.ability==='Swift Swim' && (weather==='rain'||weather==='heavyrain')) spe*=2;
@@ -4709,6 +4928,12 @@ function resetCalc(){
   sideA=newSide(); sideB=newSide();
   [A,B].forEach(m=>{if(m){m.boost=zeroBoost();m.status='ok';m.hpPct=100;}});
   if(view==='dmg')renderDmg();
+}
+// Weather/terrain/room changes can change Speed (Swift Swim, Magic Room + Scarf) and
+// typing (Castform), which live in the stat block that updateResults doesn't redraw.
+function updateAfterFieldChange(){
+  if(A.forme)renderFinals('a',A);if(B.forme)renderFinals('b',B);
+  updateResults();
 }
 function updateResults(){const el=g('dmgresults');
   updateFieldSummary();
@@ -4758,7 +4983,7 @@ function loadIntoSlot(p,m,src){_resetSlotTransients(m);
   updateResults();}
 // Reset per-load transient flags (Marvel Scale manual override, borrowed-spread
 // note) so a fresh mon/spread starts from auto-derived defaults.
-function _resetSlotTransients(m){m._msManual=false;m._spreadNote=null;m.analytic=false;m.beatup=4;
+function _resetSlotTransients(m){m._msManual=false;m._spreadNote=null;m.analytic=false;m.beatup=4;m.moveCond={};m.stockpile=1;m.proteanType='';m.rivalry='';
   m.flashFire=false;m.commander=false;m.slowStartOff=false;m.specialOrderOff=false;}
 // Load an enemy teamsheet mon into a slot (default: slot B). When the mon has no
 // EV spread (open team sheet), borrow the best-matching spread from the database
@@ -4973,12 +5198,12 @@ function renderDmg(){
     // Flower Gift is sun-conditional — re-evaluate slot auto-wires
     applySlotAutoWire('a',A);applySlotAutoWire('b',B);
     syncFxRow('a',sideA);syncFxRow('b',sideB);
-    updateResults();
+    updateAfterFieldChange();
   });
   document.querySelectorAll('[data-grp="terr"]').forEach(b=>b.onclick=()=>{
     // Click the active terrain again → toggle it back off (to none).
-    field.terrain=(field.terrain===b.dataset.v)?'none':b.dataset.v;syncBtnGroup('terr',field.terrain);updateResults();});
-  document.querySelectorAll('[data-grp="rm"]').forEach(b=>b.onclick=()=>{const k=b.dataset.v;field[k]=field[k]?0:1;b.classList.toggle('active',!!field[k]);updateResults();});
+    field.terrain=(field.terrain===b.dataset.v)?'none':b.dataset.v;syncBtnGroup('terr',field.terrain);updateAfterFieldChange();});
+  document.querySelectorAll('[data-grp="rm"]').forEach(b=>b.onclick=()=>{const k=b.dataset.v;field[k]=field[k]?0:1;b.classList.toggle('active',!!field[k]);updateAfterFieldChange();});
   // Team cards: the whole card (and its Edit button) opens the team pop-up.
   document.querySelectorAll('.teamcard[data-side]').forEach(c=>{
     c.onclick=()=>openBuilder(c.dataset.side);
@@ -5896,8 +6121,8 @@ document.addEventListener('keydown',e=>{
   // Field-wide toggles — bare key only (Alt is reserved for the enemy side above).
   // (Trick Room has no calc/damage effect — turn-order display only — so it has
   // no hotkey; toggle it from the field bar when you want the speed-order flip.)
-  if(!e.altKey && e.code==='KeyW'){weather=cycleArr(WEATHERS,weather,1);syncBtnGroup('weat',weather);applySlotAutoWire('a',A);applySlotAutoWire('b',B);syncFxRow('a',sideA);syncFxRow('b',sideB);updateResults();e.preventDefault();return;}
-  if(!e.altKey && e.code==='KeyT'){field.terrain=cycleArr(TERRAINS,field.terrain,1);syncBtnGroup('terr',field.terrain);updateResults();e.preventDefault();return;}
+  if(!e.altKey && e.code==='KeyW'){weather=cycleArr(WEATHERS,weather,1);syncBtnGroup('weat',weather);applySlotAutoWire('a',A);applySlotAutoWire('b',B);syncFxRow('a',sideA);syncFxRow('b',sideB);updateAfterFieldChange();e.preventDefault();return;}
+  if(!e.altKey && e.code==='KeyT'){field.terrain=cycleArr(TERRAINS,field.terrain,1);syncBtnGroup('terr',field.terrain);updateAfterFieldChange();e.preventDefault();return;}
   // Tab swaps sides — bare only, never intercept Alt+Tab (OS window switch).
   if(e.code==='Tab' && !e.shiftKey && !e.altKey){swapAB();e.preventDefault();return;}
   if(e.code==='Escape'){if(fightTeam){fightTeam=null;renderDmg();e.preventDefault();}return;}

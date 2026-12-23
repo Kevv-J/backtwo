@@ -3,6 +3,7 @@
 // subject of a real-world calc bug at some point.
 
 import test from 'node:test';
+import assert from 'node:assert/strict';
 import { calc } from './harness.js';
 import { mkMon, mkSide, mkField, assertRatio } from './fixtures.js';
 
@@ -17,34 +18,29 @@ test('Foul Play: reads defender Atk EV/boost, not attacker', () => {
   if (rS.hi <= rW.hi) throw new Error(`Foul Play should scale with defender Atk — rW=${rW.hi} rS=${rS.hi}`);
 });
 
-test("Foul Play: attacker's Choice Band does NOT boost, defender's DOES", () => {
-  // Foul Play reads the defender's Attack modifiers (per Bulbapedia). A Choice
-  // Band on the attacker (Oranguru) should be a no-op; a Choice Band on the
-  // defender (Lycanroc-Dusk) should boost by 1.5×.
-  const atkPlain = mkMon({ forme: 'Oranguru', item: '', nature: 'Serious', ev: {}, moves: ['Foul Play'] });
-  const atkCB    = mkMon({ forme: 'Oranguru', item: 'Choice Band', nature: 'Serious', ev: {}, moves: ['Foul Play'] });
-  const defPlain = mkMon({ forme: 'Lycanroc-Dusk', item: '', nature: 'Adamant', ev: { atk: 32, spe: 32 } });
-  const defCB    = mkMon({ forme: 'Lycanroc-Dusk', item: 'Choice Band', nature: 'Adamant', ev: { atk: 32, spe: 32 } });
-  const rAttackerCB = calc({ atk: atkCB, def: defPlain, sA: mkSide(), sB: mkSide(), w: 'none', f: mkField(), move: 'Foul Play' });
-  const rBaseline   = calc({ atk: atkPlain, def: defPlain, sA: mkSide(), sB: mkSide(), w: 'none', f: mkField(), move: 'Foul Play' });
-  const rDefenderCB = calc({ atk: atkPlain, def: defCB, sA: mkSide(), sB: mkSide(), w: 'none', f: mkField(), move: 'Foul Play' });
-  if (!rBaseline || !rAttackerCB || !rDefenderCB) return;
-  if (rAttackerCB.hi !== rBaseline.hi) throw new Error(`Attacker's Choice Band leaked into Foul Play — baseline=${rBaseline.hi} attackerCB=${rAttackerCB.hi}`);
-  if (rDefenderCB.hi <= rBaseline.hi) throw new Error(`Defender's Choice Band should boost Foul Play — baseline=${rBaseline.hi} defenderCB=${rDefenderCB.hi}`);
+// Foul Play borrows only the target's Attack stat and stages. Items, abilities, burn
+// and side effects are the USER's (Showdown's rule; our old target-side rule was wrong).
+const foul = (a, d, sA = {}, sB = {}) => calc({
+  atk: mkMon({ forme: 'Oranguru', nature: 'Serious', moves: ['Foul Play'], ...a }),
+  def: mkMon({ forme: 'Lycanroc-Dusk', nature: 'Adamant', ev: { atk: 32, spe: 32 }, ...d }),
+  sA: mkSide(sA), sB: mkSide(sB), w: 'none', f: mkField(), move: 'Foul Play' });
+
+test("Foul Play: the user's Choice Band boosts it, the target's doesn't", () => {
+  const base = foul();
+  assertRatio(foul({ item: 'Choice Band' }).hi / base.hi, 1.5, 'user Choice Band');
+  assert.equal(foul({}, { item: 'Choice Band' }).hi, base.hi);
 });
 
-test("Foul Play: attacker's burn does NOT halve, defender's DOES", () => {
-  // Same principle — burn's ×0.5 physical debuff follows the Atk-owner.
-  const atkClean  = mkMon({ forme: 'Oranguru', nature: 'Serious', ev: {}, moves: ['Foul Play'] });
-  const atkBurned = mkMon({ forme: 'Oranguru', nature: 'Serious', ev: {}, status: 'brn', moves: ['Foul Play'] });
-  const defClean  = mkMon({ forme: 'Lycanroc-Dusk', nature: 'Adamant', ev: { atk: 32, spe: 32 } });
-  const defBurned = mkMon({ forme: 'Lycanroc-Dusk', nature: 'Adamant', ev: { atk: 32, spe: 32 }, status: 'brn' });
-  const rAttackerBurn = calc({ atk: atkBurned, def: defClean, sA: mkSide(), sB: mkSide(), w: 'none', f: mkField(), move: 'Foul Play' });
-  const rBaseline     = calc({ atk: atkClean, def: defClean, sA: mkSide(), sB: mkSide(), w: 'none', f: mkField(), move: 'Foul Play' });
-  const rDefenderBurn = calc({ atk: atkClean, def: defBurned, sA: mkSide(), sB: mkSide(), w: 'none', f: mkField(), move: 'Foul Play' });
-  if (!rBaseline || !rAttackerBurn || !rDefenderBurn) return;
-  if (rAttackerBurn.hi !== rBaseline.hi) throw new Error(`Attacker's burn leaked into Foul Play — baseline=${rBaseline.hi} attackerBurn=${rAttackerBurn.hi}`);
-  if (rDefenderBurn.hi >= rBaseline.hi) throw new Error(`Defender's burn should halve Foul Play — baseline=${rBaseline.hi} defenderBurn=${rDefenderBurn.hi}`);
+test("Foul Play: the user's burn halves it, the target's doesn't", () => {
+  const base = foul();
+  assertRatio(foul({ status: 'brn' }).hi / base.hi, 0.5, 'user burn');
+  assert.equal(foul({}, { status: 'brn' }).hi, base.hi);
+});
+
+test("Foul Play: the user's Huge Power counts, the target's doesn't", () => {
+  const base = foul();
+  assertRatio(foul({ ability: 'Huge Power' }).hi / base.hi, 2, 'user Huge Power');
+  assert.equal(foul({}, { ability: 'Huge Power' }).hi, base.hi);
 });
 
 test('Multiscale: full HP → ×0.5, sub-100% → no reduction', () => {

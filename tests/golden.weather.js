@@ -73,8 +73,9 @@ test('Terrain Pulse: type + BP follow terrain (grounded user only)', () => {
   if (misty.moveType !== 'fairy') throw new Error(`misty: expected fairy, got ${misty.moveType}`);
   // Grass resisted by Rillaboom (×0.5), Psychic neutral; both get terrain ×1.3.
   assertRatio(grassy.hi / psychic.hi, 0.5, 'Grassy vs Psychic Terrain Pulse into Rillaboom');
-  // Psychic: 2× BP × 1.3 terrain vs 50 BP Normal → ~2.6×.
-  assertRatio(psychic.hi / none.hi, 2.6, 'Psychic Terrain Pulse vs no terrain');
+  // Psychic: 50 → 100 → 130 BP (terrain ×1.3 lands on BP, as in Showdown). Nominally
+  // 2.6×, but the formula's flat +2 and flooring leave ~2.54× at BP this low.
+  assertRatio(psychic.hi / none.hi, 2.54, 'Psychic Terrain Pulse vs no terrain');
   // Airborne user (Flying type) gets neither the type shift nor the BP doubling.
   const flyer = mkMon({ forme: 'Talonflame', nature: 'Modest', ev: { spa: 32 }, moves: ['Terrain Pulse'] });
   const air = run('psychic', flyer);

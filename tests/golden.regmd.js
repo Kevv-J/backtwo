@@ -66,7 +66,7 @@ test('Crush Grip: BP = 120 × target HP%', () => {
   const full = run(atk, mkMon({ forme: 'Dondozo' }), 'Crush Grip');
   const half = run(atk, mkMon({ forme: 'Dondozo', hpPct: 50 }), 'Crush Grip');
   assert.equal(full.bp, 120);
-  assert.equal(half.bp, 60);
+  assert.equal(half.bp, 59);   // 112/225 HP is just under half
 });
 
 test('Commander: +2 Atk on Dondozo, +2 Def when hit, Speed ×2', () => {

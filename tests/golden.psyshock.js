@@ -44,7 +44,9 @@ test('Psyshock: Assault Vest (SpD ×1.5) does NOT reduce damage', () => {
   }
 });
 
-test('Psyshock: Ice Scales (SpD ×2 defender ability) does NOT halve damage', () => {
+// Ice Scales halves DAMAGE from special-category moves (it isn't an SpD boost), so
+// Psyshock is halved too even though it reads Def — per Showdown.
+test('Psyshock: Ice Scales halves it like any special move', () => {
   if (!DEX.moves['Psyshock']) return;
   const atk = mkMon({ forme: 'Delphox-Mega', nature: 'Modest', ev: { spa: 32 }, moves: ['Psyshock'] });
   const defBare  = mkMon({ forme: 'Basculegion', ability: 'Adaptability', nature: 'Careful', ev: { hp: 32, spd: 32 } });
@@ -52,8 +54,8 @@ test('Psyshock: Ice Scales (SpD ×2 defender ability) does NOT halve damage', ()
   const rBare  = calc({ atk, def: defBare,  sA: mkSide(), sB: mkSide(), w: 'none', f: mkField(), move: 'Psyshock' });
   const rScale = calc({ atk, def: defScale, sA: mkSide(), sB: mkSide(), w: 'none', f: mkField(), move: 'Psyshock' });
   if (!rBare || !rScale) return;
-  if (rScale.hi !== rBare.hi) {
-    throw new Error(`Psyshock should bypass Ice Scales — bare=${rBare.hi} scaled=${rScale.hi}`);
+  if (Math.abs(rScale.hi - rBare.hi / 2) > 1) {
+    throw new Error(`Psyshock should be halved by Ice Scales — bare=${rBare.hi} scaled=${rScale.hi}`);
   }
 });
 

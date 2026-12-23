@@ -138,6 +138,7 @@ MEGA_OVERRIDES: dict[str, dict] = {
     "Pyroar-Mega": {
         "ability": "Fire Mane",   # Mega-exclusive; unconditional +50% Fire moves
         "stats": {"hp": 86, "atk": 88, "def": 92, "spa": 129, "spd": 86, "spe": 126},
+        "weight_kg": 93.3,
     },
     "Chimecho-Mega": {
         "ability": "Levitate",    # base ability retained on the Mega
@@ -243,6 +244,10 @@ MOVE_OVERRIDES: dict[str, dict] = {
     "Crush Claw":   {"slicing": True},
     # ── Type correction (Growth was miscategorized as Normal in old data) ──
     "Growth":       {"type": "grass"},
+    # PokéAPI targets Matcha Gotcha at one mon; it hits both foes.
+    "Matcha Gotcha": {"spread": True},
+    # Returns damage taken — PokéAPI's placeholder BP 1 made the calc show 1-2 damage.
+    "Comeuppance":  {"power": None},
     # ── Sound-flag correction (Dragon Cheer's sound flag was missing) ──
     "Dragon Cheer": {"sound": True},
     # ── Reg-B (June 2026 patch) — Gholdengo/Annihilape nerfs ──
@@ -642,7 +647,7 @@ def parse_champions_learnsets(text: str) -> dict[str, list[str]]:
 
 
 def parse_champions_move_overrides(text: str) -> dict[str, dict]:
-    """champions moves.ts -> {moveid: {basePower?, accuracy?}} for entries that
+    """champions moves.ts -> {moveid: {basePower?, accuracy?, type?, flags?, noSecondary?}} for entries that
     actually override a value (plain inherit / isNonstandard rows are ignored)."""
     out: dict[str, dict] = {}
     cur = None
@@ -660,6 +665,19 @@ def parse_champions_move_overrides(text: str) -> dict[str, dict]:
         ac = re.match(r"^\t\taccuracy: (true|\d+),", line)
         if ac:
             out.setdefault(cur, {})["accuracy"] = True if ac.group(1) == "true" else int(ac.group(1))
+            continue
+        ty = re.match(r'^\t\ttype: "(\w+)",', line)
+        if ty:
+            out.setdefault(cur, {})["type"] = ty.group(1).lower()
+            continue
+        fl = re.match(r"^\t\tflags: \{(.*)\},", line)
+        if fl:
+            # A flags override replaces the whole set (Double Shock became a punch, ...).
+            on = set(re.findall(r"(\w+): 1", fl.group(1)))
+            out.setdefault(cur, {})["flags"] = {k: k in on for k in FLAG_KEYS}
+            continue
+        if re.match(r"^\t\tsecondary: undefined,", line):
+            out.setdefault(cur, {})["noSecondary"] = True
     return out
 
 
@@ -1947,7 +1965,16 @@ def main() -> None:
             if "accuracy" in fields and dex_moves[name].get("accuracy") != fields["accuracy"]:
                 dex_moves[name]["accuracy"] = fields["accuracy"]
                 applied += 1
-        print(f"  ✓ applied {applied} champions move BP/accuracy overrides", flush=True)
+            if "type" in fields and dex_moves[name].get("type") != fields["type"]:
+                dex_moves[name]["type"] = fields["type"]
+                applied += 1
+            for flag, on in fields.get("flags", {}).items():
+                if bool(dex_moves[name].get(flag)) != on:
+                    dex_moves[name][flag] = on
+                    applied += 1
+            if fields.get("noSecondary") and dex_moves[name].pop("secondary", None):
+                applied += 1
+        print(f"  ✓ applied {applied} champions move overrides", flush=True)
 
     # Per-species legal move ids for the picker's legal/illegal tag (from the
     # early-fetched raw_ls), kept to move ids we actually have data for.
