@@ -1,7 +1,7 @@
 {
-  "generated_at_utc": "2026-12-23T08:39:29Z",
-  "build_sha": "be12e04",
-  "build_date": "2026-12-23",
+  "generated_at_utc": "2026-12-25T18:00:23Z",
+  "build_sha": "8d3d978",
+  "build_date": "2026-12-25",
   "scrape": {
     "team_total": 3308,
     "by_reg": {
