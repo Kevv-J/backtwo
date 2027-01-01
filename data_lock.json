@@ -1,16 +1,16 @@
 {
-  "generated_at_utc": "2026-12-29T16:53:27Z",
-  "build_sha": "68d467d",
-  "build_date": "2026-12-29",
+  "generated_at_utc": "2027-01-01T19:10:02Z",
+  "build_sha": "3324130",
+  "build_date": "2027-01-01",
   "scrape": {
-    "team_total": 3308,
+    "team_total": 3421,
     "by_reg": {
       "M-A": 1104,
       "M-B": 863,
       "M-C": 1037,
-      "M-D": 304
+      "M-D": 417
     },
-    "resolved_pastes": 3308,
+    "resolved_pastes": 3421,
     "resolve_rate": 1.0
   },
   "dex": {
